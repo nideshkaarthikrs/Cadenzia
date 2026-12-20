@@ -1,0 +1,15 @@
+export const keys = {
+  org: ["org"] as const,
+  overview: ["overview"] as const,
+  trend: ["trend"] as const,
+  breakdown: ["breakdown"] as const,
+  feed: ["feed"] as const,
+  dues: (filters?: object) => ["dues", ...(filters ? [filters] : [])] as const,
+  due: (id: string) => ["due", id] as const,
+  claims: (page = 1) => ["claims", page] as const,
+  escalations: (page = 1) => ["escalations", page] as const,
+  policies: ["policies"] as const,
+  benchmark: ["benchmark"] as const,
+  audit: (filters: object) => ["audit", filters] as const,
+  jobs: (filters: object) => ["jobs", filters] as const,
+};
