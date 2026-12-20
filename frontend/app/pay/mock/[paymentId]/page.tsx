@@ -7,6 +7,7 @@ import { AccessGate } from "@/components/dashboard/shell";
 import { useAction } from "@/hooks/use-action";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
 import { Badge } from "@/components/ui/badge";
 import { money } from "@/lib/format";
 function Payment() {
@@ -14,7 +15,7 @@ function Payment() {
   const action = useAction(() => api.simulate(paymentId), "Payment verified");
   return (
     <main className="min-h-screen grid place-items-center p-4">
-      <div className="panel w-full max-w-[440px] p-7">
+      <div className="ledger-panel w-full max-w-[440px] p-7">
         <div className="wordmark">
           {APP_NAME.toLowerCase()}
           <span className="text-primary">.</span>
@@ -24,7 +25,7 @@ function Payment() {
         </Badge>
         {action.isSuccess ? (
           <div className="text-center mt-7">
-            <CheckCircle2 size={50} className="text-primary mx-auto mb-4" />
+            <CheckCircle2 size={50} className="text-success mx-auto mb-4" />
             <h1 className="text-2xl font-semibold tracking-tight">
               Payment verified
             </h1>
@@ -53,14 +54,12 @@ function Payment() {
                 {action.error.message}
               </p>
             )}
-            <Button
+            <InteractiveHoverButton
               className="w-full mt-6"
-              size="lg"
               disabled={action.isPending}
               onClick={() => action.mutate()}
-            >
-              {action.isPending ? "Verifying…" : "Simulate payment"}
-            </Button>
+              text={action.isPending ? "Verifying…" : "Simulate payment"}
+            />
             <p className="flex gap-2 items-center muted text-xs mt-4">
               <ShieldCheck size={16} /> Synthetic transaction only
             </p>

@@ -1,16 +1,13 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import {
-  ArrowRight,
-  LockKeyhole,
   ShieldCheck,
-  CheckCircle2,
   Eye,
   EyeOff,
 } from "lucide-react";
-import { APP_NAME, DEMO_KEY_STORAGE, USE_MOCK_API } from "@/lib/config";
+import { APP_NAME, API_CONFIGURATION_ERROR, DEMO_KEY_STORAGE } from "@/lib/config";
 import { api } from "@/lib/api";
-import { Button } from "@/components/ui/button";
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
 import { Input } from "@/components/ui/input";
 export default function AccessPage() {
   const [key, setKey] = useState("");
@@ -41,52 +38,38 @@ export default function AccessPage() {
   return (
     <div className="access-bg">
       <section className="access-side">
-        <div className="wordmark !text-white">
+        <div className="wordmark">
           {APP_NAME.toLowerCase()}
-          <span className="text-emerald-300">.</span>
+          <span className="text-primary">.</span>
         </div>
-        <div className="max-w-lg">
-          <div className="flex items-center gap-2 text-emerald-200 text-sm mb-4">
-            <ShieldCheck size={19} /> Verification-first fee collection
-          </div>
-          <h1 className="access-copy text-5xl font-semibold tracking-[-.04em] leading-[1.08]">
-            Every payment.
+        <div className="max-w-xl my-auto py-6 md:py-12">
+          <p className="text-sm mb-6 text-[var(--sidebar-active)]">Fee collection for education</p>
+          <h1 className="access-copy">
+            No more chasing
             <br />
-            Accounted for.
+            paid fees.
           </h1>
-          <p className="text-emerald-100/80 mt-5 text-base leading-relaxed">
+          <p className="access-description mt-5 text-base leading-relaxed">
             Resolve outstanding fees with verified evidence, policy-aware
             routing and a clear audit trail.
           </p>
-          <div className="mt-9 flex flex-wrap gap-4 text-sm text-emerald-100">
-            <span className="flex items-center gap-2">
-              <CheckCircle2 size={16} /> Verify
-            </span>
-            <span className="flex items-center gap-2">
-              <CheckCircle2 size={16} /> Route
-            </span>
-            <span className="flex items-center gap-2">
-              <CheckCircle2 size={16} /> Resolve
-            </span>
+          <div className="access-process">
+            <span>Verify payments</span>
+            <span>Route outreach</span>
+            <span>Resolve exceptions</span>
           </div>
         </div>
-        <p className="text-emerald-100/60 text-xs">
-          Demo environment · Synthetic data only
-        </p>
       </section>
       <main className="access-main">
         <form className="access-form" onSubmit={submit}>
-          <div className="icon-tile !w-12 !h-12 mb-6">
-            <LockKeyhole size={23} />
-          </div>
-          <h2 className="text-[29px] font-semibold tracking-tight">
+          <h2>
             Welcome to {APP_NAME}
           </h2>
           <p className="muted mt-2 text-sm">
-            Enter your demo access key to open the workspace.
+            Enter your workspace access key to continue.
           </p>
           <label className="label mt-7">
-            Demo access key
+            Access key
             <div className="relative">
               <Input
                 autoComplete="current-password"
@@ -107,28 +90,25 @@ export default function AccessPage() {
               </button>
             </div>
           </label>
+          {API_CONFIGURATION_ERROR && (
+            <p role="status" className="mt-3 text-warning text-sm">
+              {API_CONFIGURATION_ERROR}
+            </p>
+          )}
           {error && (
             <p role="alert" className="mt-3 text-destructive text-sm">
               {error}
             </p>
           )}
-          <Button
+          <InteractiveHoverButton
             type="submit"
-            size="lg"
-            className="w-full mt-5"
-            disabled={pending || !key.trim()}
-          >
-            {pending ? "Verifying…" : "Access dashboard"}
-            <ArrowRight />
-          </Button>
+            className="w-full mt-6 !min-h-12"
+            disabled={pending || !key.trim() || Boolean(API_CONFIGURATION_ERROR)}
+            text={pending ? "Verifying…" : "Access dashboard"}
+          />
           <p className="text-xs muted mt-5 flex items-center gap-2">
-            <ShieldCheck size={15} /> Demo with synthetic data
+            <ShieldCheck size={15} /> Access is verified by the workspace backend.
           </p>
-          {USE_MOCK_API && (
-            <p className="text-xs muted mt-2">
-              Local frontend preview accepts any non-empty key.
-            </p>
-          )}
         </form>
       </main>
     </div>

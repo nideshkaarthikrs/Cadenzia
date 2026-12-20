@@ -9,10 +9,9 @@ import {
   AlertTriangle,
   CalendarClock,
   FileCheck2,
-  RefreshCw,
   ShieldCheck,
-  Wallet,
   ReceiptText,
+  Wallet,
 } from "lucide-react";
 import { api, getOutstandingFees } from "@/lib/api";
 import { keys } from "@/lib/query-keys";
@@ -25,12 +24,10 @@ import {
   EmptyState,
 } from "@/components/dashboard/primitives";
 import { Button } from "@/components/ui/button";
+import { InteractiveHoverLink } from "@/components/ui/interactive-hover-button";
 import { Badge } from "@/components/ui/badge";
 import { DueDrawer } from "@/components/dashboard/due-drawer";
-import {
-  ResolutionDonut,
-  VerificationTrend,
-} from "@/components/charts/analytics";
+import { ResolutionDonut, VerificationTrend } from "@/components/charts/analytics";
 
 const icons = {
   verified: CheckCircle2,
@@ -88,12 +85,15 @@ export default function OverviewPage() {
   });
   const outstanding = useQuery({
     queryKey: keys.outstanding,
-    queryFn: getOutstandingFees,
-    refetchInterval: 5000,
+    queryFn: ({ signal }) => getOutstandingFees(signal),
+    staleTime: 60000,
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
   });
   const escalations = useQuery({
     queryKey: keys.escalations(),
     queryFn: () => api.escalations(),
+    refetchInterval: 5000,
   });
   const trend = useQuery({
     queryKey: keys.trend,
@@ -112,39 +112,24 @@ export default function OverviewPage() {
   });
   const d = overview.data;
 
-  function refresh() {
-    overview.refetch();
-    outstanding.refetch();
-    escalations.refetch();
-    trend.refetch();
-    breakdown.refetch();
-    feed.refetch();
-  }
-
   return (
     <>
       <PageHeader
         title="Overview"
         description="Track outstanding fee balances, collections, and cases that need attention."
         actions={
-          <>
-            <Button variant="outline" onClick={refresh}>
-              <RefreshCw /> Refresh
-            </Button>
-            <Button asChild>
-              <Link href="/receivables">
-                View receivables <ArrowRight />
-              </Link>
-            </Button>
-          </>
+          <InteractiveHoverLink href="/receivables" text="View receivables" />
         }
       />
       <div className="flex items-center gap-2 mb-3 text-xs muted">
-        <span className="w-2 h-2 rounded-full bg-emerald-600" />
-        Collection summary {d?.is_seeded_data && <Badge>Demo data</Badge>}
-        <span className="ml-auto">Updates every 5s</span>
+        <span className="font-medium text-foreground">Collection summary</span>
+        {d?.is_seeded_data && <Badge className="badge-amber">Demo data</Badge>}
+        <span className="ml-auto flex gap-2 items-center">
+          <span className="w-1.5 h-1.5 rounded-full bg-success" />
+          Updates every 5s
+        </span>
       </div>
-      <div className="kpi-grid">
+      <div className="kpi-grid overview-kpi-grid">
         <OperationalKpi
           title="Outstanding fees"
           value={outstanding.data}
@@ -191,18 +176,34 @@ export default function OverviewPage() {
           }
         />
       </div>
-      <div className="chart-grid mt-5">
-        <section className="panel">
+      <div className="overview-grid">
+        <div className="overview-section">
+          <section className="panel overview-trend">
+            <div className="panel-head">
+              <div>
+                <h2>Verified collections trend</h2>
+                <p>Reconciled payment history</p>
+              </div>
+              <Link href="/analytics" className="section-link">
+                Analytics <ArrowRight size={14} />
+              </Link>
+            </div>
+            {trend.isPending ? (
+              <LoadingState />
+            ) : trend.isError ? (
+              <ErrorState error={trend.error} retry={() => trend.refetch()} />
+            ) : trend.data.points.length ? (
+              <VerificationTrend data={trend.data} />
+            ) : (
+              <EmptyState title="No collection history" />
+            )}
+          </section>
+        <section className="panel overview-activity mt-6">
           <div className="panel-head">
             <div>
               <h2>Recent activity</h2>
               <p>Latest verification and resolution events</p>
             </div>
-            <Button asChild size="sm" variant="ghost">
-              <Link href="/receivables">
-                Receivables <ArrowRight />
-              </Link>
-            </Button>
           </div>
           {feed.isPending ? (
             <LoadingState />
@@ -221,9 +222,9 @@ export default function OverviewPage() {
                     className={
                       "icon-tile " +
                       (item.kind === "escalated"
-                        ? "!bg-rose-50 !text-rose-600"
+                        ? "!bg-critical-surface !text-critical"
                         : item.kind === "paused"
-                          ? "!bg-amber-50 !text-amber-700"
+                          ? "!bg-warning-surface !text-warning"
                           : "")
                     }
                   >
@@ -235,7 +236,7 @@ export default function OverviewPage() {
                   <span className="muted text-xs whitespace-nowrap">
                     <Time value={item.created_at} />
                   </span>
-                  <ArrowRight size={14} className="muted shrink-0" />
+                  <ArrowRight size={14} className="activity-arrow muted shrink-0" />
                 </button>
               );
             })
@@ -243,7 +244,8 @@ export default function OverviewPage() {
             <EmptyState title="No recent activity" />
           )}
         </section>
-        <div className="space-y-4 min-w-0">
+        </div>
+        <aside className="overview-side min-w-0">
           <section className="panel">
             <div className="panel-head">
               <div>
@@ -261,20 +263,20 @@ export default function OverviewPage() {
               />
             ) : (
               d && (
-                <div className="grid grid-cols-3 divide-x px-5 pb-5">
+                <div className="grid grid-cols-3 divide-x pb-5">
                   <div>
                     <p className="muted text-xs">Due</p>
                     <strong className="text-2xl">{d.ptp.due_this_week}</strong>
                   </div>
                   <div className="pl-4">
                     <p className="muted text-xs">Kept</p>
-                    <strong className="text-2xl text-primary">
+                    <strong className="text-2xl text-success">
                       {d.ptp.kept}
                     </strong>
                   </div>
                   <div className="pl-4">
                     <p className="muted text-xs">Broken</p>
-                    <strong className="text-2xl text-rose-600">
+                    <strong className="text-2xl text-critical">
                       {d.ptp.broken}
                     </strong>
                   </div>
@@ -296,30 +298,17 @@ export default function OverviewPage() {
                 error={breakdown.error}
                 retry={() => breakdown.refetch()}
               />
-            ) : (
+            ) : breakdown.data.slices.some((slice) => slice.count > 0) ? (
               <ResolutionDonut data={breakdown.data} />
+            ) : (
+              <EmptyState
+                title="No fee dues yet"
+                description="Import fee dues to see collection outcomes."
+              />
             )}
           </section>
-        </div>
+        </aside>
       </div>
-      <section className="panel mt-5">
-        <div className="panel-head">
-          <div>
-            <h2>Verified collections trend</h2>
-            <p>Verified recovery over the last 30 days</p>
-          </div>
-          <Badge>30 days</Badge>
-        </div>
-        {trend.isPending ? (
-          <LoadingState />
-        ) : trend.isError ? (
-          <ErrorState error={trend.error} retry={() => trend.refetch()} />
-        ) : trend.data.points.length ? (
-          <VerificationTrend data={trend.data} />
-        ) : (
-          <EmptyState title="No recovery data" />
-        )}
-      </section>
       <DueDrawer id={due} onClose={() => setDue(null)} />
     </>
   );

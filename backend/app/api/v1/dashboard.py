@@ -5,9 +5,10 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select, update
 
 from app import models as m, schemas as s
-from app.api.v1.voice_tools import account_flags, claim_response
+from app.api.v1.voice_tools import account_flags, claim_response, flags_for
 from app.core import ApiError, Context, dashboard_context, get, local_now, pagination, rows
 from app.services import claims, payments, routing
+from app.services.routing_snapshot import load_snapshot
 
 router = APIRouter(tags=["dashboard"])
 Auth = Annotated[Context, Depends(dashboard_context)]
@@ -26,6 +27,11 @@ async def due_row(ctx, due, recalculate=False):
         pause, until = "opt_out", None
     if (pause or due["status"] == "paid") and latest and not recalculate:
         recommendation = await routing.recommend(ctx, due, guardian, program)
+    return format_due(due, learner, guardian, program, recommendation, pause, until,
+                      local_now(ctx.org).date(), await account_flags(ctx, due))
+
+
+def format_due(due, learner, guardian, program, recommendation, pause, until, today, flags):
     phone = guardian["phone"] or ""
     masked = f"{phone[:2]}{'X' * (len(phone) - 4)}{phone[-2:]}" if len(phone) >= 6 else "X" * len(phone)
     return {
@@ -34,8 +40,8 @@ async def due_row(ctx, due, recalculate=False):
         "learner_name": learner["name"], "program_name": program["name"], "guardian_name": guardian["name"],
         "guardian_phone_masked": masked,
         "preferred_language": guardian["preferred_language"],
-        "days_overdue": max(0, (local_now(ctx.org).date() - due["due_date"]).days),
-        "reminders_paused": bool(pause), "pause_reason": pause, "pause_until": until, "flags": await account_flags(ctx, due),
+        "days_overdue": max(0, (today - due["due_date"]).days),
+        "reminders_paused": bool(pause), "pause_reason": pause, "pause_until": until, "flags": flags,
     }
 
 
@@ -80,13 +86,27 @@ async def list_dues(ctx: Auth, status: str = "", action: str = "", paused: bool 
             m.programs.c.organization_id == ctx.org_id,
             m.guardians.c.name.ilike(pattern) | m.learners.c.name.ilike(pattern) | m.programs.c.name.ilike(pattern),
         )
-    items = []
-    for item in await rows(ctx.db, query):
-        record = await due_row(ctx, item)
-        if (not action or record["recommended_action"] in action.split(",")) and (paused is None or record["reminders_paused"] == paused):
-            items.append(record)
     fields = {"id", "learner_name", "guardian_name", "program_name", "amount_paise", "paid_paise", "due_date", "days_overdue",
               "status", "priority_score", "recommended_action", "estimated_cost_paise", "last_contacted_at"}
+    dues = await rows(ctx.db, query)
+    if not dues:
+        return pagination([], page, page_size, sort, order, fields)
+    snapshot = await load_snapshot(ctx, dues)
+    items = []
+    for due in dues:
+        learner = snapshot.learners[due["learner_id"]]
+        guardian = snapshot.guardians[due["guardian_id"]]
+        program = snapshot.programs[learner["program_id"]]
+        recommendation = snapshot.recommendation(due)
+        pause, until = ("opt_out", None) if guardian["opted_out"] else snapshot.hold(due)
+        if action and recommendation["recommended_action"] not in action.split(","):
+            continue
+        if paused is not None and bool(pause) != paused:
+            continue
+        flags = flags_for(snapshot.related_records(due), snapshot.group(m.promises, due["id"]),
+                          snapshot.group(m.claims, due["id"]))
+        items.append(format_due(due, learner, guardian, program, recommendation, pause, until,
+                                snapshot.local.date(), flags))
     return pagination(items, page, page_size, sort, order, fields)
 
 

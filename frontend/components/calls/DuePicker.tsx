@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { Badge } from "./ConsoleBadge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -155,7 +155,7 @@ export function DuePicker() {
             disabled={locked}
             placeholder="Search learner or guardian…"
             aria-label="Search dues by learner or guardian"
-            className="pl-8"
+            className="!pl-8"
           />
         </div>
         {term.length >= 2 && (

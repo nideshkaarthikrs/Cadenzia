@@ -1,9 +1,12 @@
 "use client";
 import { useState } from "react";
-import { Upload, Download, CheckCircle2 } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -21,10 +24,11 @@ export function ImportDialog({
   close: () => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
-  const preview = useAction(
-    (f: File) => api.importCsv(kind, f, true),
-    "CSV preview ready",
-  );
+  const preview = useMutation({
+    mutationFn: (f: File) => api.importCsv(kind, f, true),
+    onSuccess: () => toast.success("CSV preview ready"),
+    onError: (error) => toast.error(error.message),
+  });
   const upload = useAction(
     (f: File) => api.importCsv(kind, f, false),
     (r) => "Onboarded in " + (r.onboarding_ms / 1000).toFixed(2) + " seconds",
@@ -77,7 +81,7 @@ export function ImportDialog({
               </p>
             ))}
             {upload.isSuccess && (
-              <p className="text-primary flex items-center gap-2 mt-3">
+              <p className="text-success flex items-center gap-2 mt-3">
                 <CheckCircle2 size={16} /> Onboarded in{" "}
                 {(result.onboarding_ms / 1000).toFixed(2)} seconds
               </p>
@@ -102,7 +106,7 @@ export function ImportDialog({
               >
                 {preview.isPending ? "Validating…" : "Preview"}
               </Button>
-              <Button
+              <InteractiveHoverButton
                 disabled={
                   !file ||
                   !preview.data ||
@@ -111,10 +115,8 @@ export function ImportDialog({
                   upload.isPending
                 }
                 onClick={() => file && upload.mutate(file)}
-              >
-                <Upload />
-                {upload.isPending ? "Importing…" : "Confirm import"}
-              </Button>
+                text={upload.isPending ? "Importing…" : "Confirm import"}
+              />
             </>
           )}
         </DialogFooter>
@@ -165,13 +167,11 @@ export function ExportDialog({ close }: { close: () => void }) {
           <Button variant="outline" onClick={close}>
             Close
           </Button>
-          <Button
+          <InteractiveHoverButton
             disabled={action.isPending}
             onClick={() => action.mutate(format)}
-          >
-            <Download />
-            {action.isPending ? "Exporting…" : "Download ledger"}
-          </Button>
+            text={action.isPending ? "Exporting…" : "Download ledger"}
+          />
         </DialogFooter>
       </DialogContent>
     </Dialog>

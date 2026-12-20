@@ -1,12 +1,14 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { Copy, ExternalLink, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import type { DueRow } from "@/types/api";
 import { api } from "@/lib/api";
-import { money } from "@/lib/format";
+import { istDateInput, money } from "@/lib/format";
 import { useAction } from "@/hooks/use-action";
 import { Button } from "@/components/ui/button";
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -28,7 +30,7 @@ export function ClaimDialog({
     String((due.amount_paise - due.paid_paise) / 100),
   );
   const [ref, setRef] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => istDateInput());
   const [method, setMethod] = useState("upi");
   const action = useAction(
     () =>
@@ -60,7 +62,9 @@ export function ClaimDialog({
             <div
               className={
                 "border rounded-lg p-4 " +
-                (result.status === "verified" ? "bg-emerald-50" : "bg-amber-50")
+                (result.status === "verified"
+                  ? "bg-success-surface"
+                  : "bg-warning-surface")
               }
             >
               <Badge
@@ -123,7 +127,7 @@ export function ClaimDialog({
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   required
-                  max={new Date().toISOString().slice(0, 10)}
+                  max={istDateInput()}
                 />
               </label>
               <label className="label">
@@ -149,12 +153,11 @@ export function ClaimDialog({
               <Button type="button" variant="outline" onClick={close}>
                 Cancel
               </Button>
-              <Button
+              <InteractiveHoverButton
                 disabled={action.isPending || Number(amount) <= 0}
                 type="submit"
-              >
-                {action.isPending ? "Verifying…" : "Verify claim"}
-              </Button>
+                text={action.isPending ? "Verifying…" : "Verify claim"}
+              />
             </DialogFooter>
           </form>
         )}
@@ -198,7 +201,7 @@ export function PaymentDialog({
         {simulate.isSuccess ? (
           <div className="state">
             <div>
-              <CheckCircle2 size={42} className="text-primary mx-auto mb-3" />
+              <CheckCircle2 size={42} className="text-success mx-auto mb-3" />
               <h3 className="font-semibold">Payment verified</h3>
               <p className="muted mt-2">The due balance has been updated.</p>
               <Button className="mt-4" onClick={close}>
@@ -232,18 +235,40 @@ export function PaymentDialog({
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" asChild>
-                <a href={link.data.url} target="_blank" rel="noopener">
-                  Open link <ExternalLink />
-                </a>
-              </Button>
+              {(() => {
+                const isInternal =
+                  link.data.url.startsWith("/") ||
+                  (typeof window !== "undefined" &&
+                    (() => {
+                      try {
+                        return (
+                          new URL(link.data.url, window.location.origin).origin ===
+                          window.location.origin
+                        );
+                      } catch {
+                        return false;
+                      }
+                    })());
+                return (
+                  <Button variant="outline" asChild>
+                    {isInternal ? (
+                      <Link href={link.data.url} onClick={close}>
+                        Open link <ExternalLink />
+                      </Link>
+                    ) : (
+                      <a href={link.data.url} target="_blank" rel="noopener noreferrer">
+                        Open link <ExternalLink />
+                      </a>
+                    )}
+                  </Button>
+                );
+              })()}
               {link.data.provider === "mock" && link.data.is_simulated && (
-                <Button
+                <InteractiveHoverButton
                   disabled={simulate.isPending}
                   onClick={() => simulate.mutate(link.data!.payment_id)}
-                >
-                  {simulate.isPending ? "Verifying…" : "Simulate payment"}
-                </Button>
+                  text={simulate.isPending ? "Verifying…" : "Simulate payment"}
+                />
               )}
             </div>
             {simulate.isError && (
@@ -280,12 +305,11 @@ export function PaymentDialog({
               <Button type="button" variant="outline" onClick={close}>
                 Cancel
               </Button>
-              <Button
+              <InteractiveHoverButton
                 type="submit"
                 disabled={link.isPending || Number(amount) <= 0}
-              >
-                {link.isPending ? "Generating…" : "Generate link"}
-              </Button>
+                text={link.isPending ? "Generating…" : "Generate link"}
+              />
             </DialogFooter>
           </form>
         )}

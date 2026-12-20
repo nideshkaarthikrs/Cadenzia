@@ -7,6 +7,26 @@ export const money = (paise: number) =>
   }).format(paise / 100);
 export const number = (value: number) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 }).format(value);
+export function compactNumber(value: number) {
+  const abs = Math.abs(value);
+  if (abs >= 10_000_000) {
+    return (value / 10_000_000).toFixed(1).replace(/\.0$/, "") + "Cr";
+  }
+  if (abs >= 100_000) {
+    return (value / 100_000).toFixed(1).replace(/\.0$/, "") + "L";
+  }
+  if (abs >= 1_000) {
+    return (value / 1_000).toFixed(1).replace(/\.0$/, "") + "k";
+  }
+  return number(value);
+}
+export const istDateInput = (value = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(value);
 export const label = (value: string) =>
   value
     .replaceAll("_", " ")

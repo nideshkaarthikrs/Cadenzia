@@ -16,3 +16,4 @@ out/
 .DS_Store
 *.log
 backend/seed_output.json
+backend/seed_output.*.json

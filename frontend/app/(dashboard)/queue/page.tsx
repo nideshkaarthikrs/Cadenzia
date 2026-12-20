@@ -11,11 +11,13 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { VOICE_CONSOLE_PATH } from "@/lib/config";
 import { keys } from "@/lib/query-keys";
 import { money, date, label } from "@/lib/format";
 import { useAction } from "@/hooks/use-action";
 import type { Claim, Escalation } from "@/types/api";
 import { Button } from "@/components/ui/button";
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -138,12 +140,17 @@ function ConfirmDialog({
             <Button variant="outline" type="button" onClick={close}>
               Cancel
             </Button>
-            <Button
-              variant={confirm.kind === "reject" ? "destructive" : "default"}
-              disabled={action.isPending || !notes.trim()}
-            >
-              {action.isPending ? "Saving…" : title}
-            </Button>
+            {confirm.kind === "reject" ? (
+              <Button variant="destructive" type="submit" disabled={action.isPending || !notes.trim()}>
+                {action.isPending ? "Saving…" : title}
+              </Button>
+            ) : (
+              <InteractiveHoverButton
+                type="submit"
+                disabled={action.isPending || !notes.trim()}
+                text={action.isPending ? "Saving…" : title}
+              />
+            )}
           </DialogFooter>
         </form>
       </DialogContent>
@@ -161,7 +168,7 @@ function ClaimDetail({
 }) {
   const [candidate, setCandidate] = useState("");
   return (
-    <section className="panel p-5 space-y-5">
+    <section className="panel review-detail p-5 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Badge className="badge-amber">
@@ -176,7 +183,7 @@ function ClaimDetail({
           View due <ExternalLink />
         </Button>
       </div>
-      <div className="bg-muted rounded-lg p-4 grid grid-cols-2 gap-4">
+      <div className="border-y py-4 grid grid-cols-2 gap-4">
         <div>
           <p className="muted text-xs">Claimed amount</p>
           <strong className="text-2xl">
@@ -210,7 +217,7 @@ function ClaimDetail({
               className={
                 "block border rounded-lg mt-3 p-4 cursor-pointer " +
                 (candidate === c.transaction_id
-                  ? "border-primary bg-emerald-50/30"
+                  ? "border-primary bg-accent"
                   : "")
               }
             >
@@ -300,10 +307,10 @@ function EscalationActions({
           <Link
             prefetch={false}
             href={
-              "/voice-console?due_id=" +
-              escalation.due_id +
+              VOICE_CONSOLE_PATH + "?due_id=" +
+              encodeURIComponent(escalation.due_id) +
               "&call_id=" +
-              escalation.call_id
+              encodeURIComponent(escalation.call_id)
             }
           >
             Call history
@@ -413,7 +420,7 @@ function ReviewQueue() {
           </div>
         ) : (
           <div className="queue-grid">
-            <div className="panel self-start overflow-hidden">
+            <div className="ledger-panel self-start overflow-hidden">
               <div className="panel-head">
                 <h2>Pending claims</h2>
                 <Badge>{claims.data.total}</Badge>
@@ -425,6 +432,7 @@ function ReviewQueue() {
                   }
                   key={c.id}
                   onClick={() => setSelected(c.id)}
+                  aria-pressed={c.id === claim.id}
                 >
                   <div className="flex justify-between gap-2">
                     <strong>{c.learner_name}</strong>
@@ -465,7 +473,7 @@ function ReviewQueue() {
           retry={() => escalations.refetch()}
         />
       ) : (
-        <section className="panel">
+        <section className="ledger-panel">
           <div className="panel-head">
             <div>
               <h2>Critical escalations</h2>
@@ -559,7 +567,18 @@ function ReviewQueue() {
               </div>
             </>
           ) : (
-            <EmptyState title="All escalations resolved" />
+            <EmptyState
+              title={
+                escalationPage > 1
+                  ? "No escalations on this page"
+                  : "All escalations resolved"
+              }
+              description={
+                escalationPage > 1
+                  ? "Return to an earlier page to review remaining escalations."
+                  : undefined
+              }
+            />
           )}
           <Pagination
             page={escalationPage}

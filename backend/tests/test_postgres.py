@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -53,6 +54,20 @@ async def test_demo_flows(monkeypatch):
         user = UUID(output["user_id"])
         headers = {"X-Org-Id": str(org), "X-User-Id": str(user), "X-Demo-Key": "demo-test"}
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers) as client:
+            query_count = 0
+
+            def count_query(*args):
+                nonlocal query_count
+                query_count += 1
+
+            sqlalchemy_event.listen(db_engine.sync_engine, "before_cursor_execute", count_query)
+            try:
+                first_page = await client.get("/api/v1/dues?page_size=1")
+            finally:
+                sqlalchemy_event.remove(db_engine.sync_engine, "before_cursor_execute", count_query)
+            assert first_page.status_code == 200
+            assert first_page.json()["total"] == 120 and len(first_page.json()["items"]) == 1
+            assert query_count <= 16
             async def send(path, body, expected=200):
                 reply = await client.post("/api/v1" + path, json=body)
                 assert reply.status_code == expected, reply.text
@@ -206,6 +221,14 @@ async def test_demo_flows(monkeypatch):
                 assert received.status_code == expected, received.text
             due_row = (await client.get(f"/api/v1/dues/{probable_id}")).json()["due"]
             assert due_row["paid_paise"] == 480000
+            fresh = await seed_demo.seed(write_output=False, run="recording-test")
+            assert fresh["organization_id"] != output["organization_id"]
+            assert fresh == await seed_demo.seed(write_output=False, run="recording-test")
+            fresh_headers = headers | {"X-Org-Id": fresh["organization_id"], "X-User-Id": fresh["user_id"]}
+            fresh_due = await client.get(f"/api/v1/dues/{fresh['fixtures']['DEMO_VERIFIED']}", headers=fresh_headers)
+            assert fresh_due.status_code == 200 and fresh_due.json()["due"]["paid_paise"] == 0
+            old_due = await client.get(f"/api/v1/dues/{probable_id}")
+            assert old_due.json()["due"]["paid_paise"] == 480000
             await check_uploads_and_exports(client, session, org)
     finally:
         app.dependency_overrides.pop(db_session, None)
