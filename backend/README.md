@@ -11,6 +11,7 @@ Copy-Item .env.example .env
 docker compose up -d db
 cd backend
 py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m alembic upgrade head
 .\.venv\Scripts\python.exe scripts/seed_demo.py
@@ -55,7 +56,7 @@ Send a UTF-8 `.csv` file in multipart field `file`, up to 2 MB and 5,000 data ro
 
 ## Hosted configuration
 
-Set the Render service root to `backend`, build with `pip install -r requirements.txt`, and start with:
+Set the Render service root to `backend`, build with `python -m pip install --upgrade pip && python -m pip install -r requirements.txt`, and start with:
 
 ```sh
 uvicorn app.main:app --host 0.0.0.0 --port "$PORT"
