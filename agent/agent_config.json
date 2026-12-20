@@ -16,7 +16,7 @@
       },
       "prompt": {
         "prompt": "<<from system_prompt.md>>",
-        "llm": "gemini-2.5-flash",
+        "llm": "gemini-3.5-flash",
         "tool_ids": [],
         "built_in_tools": {
           "language_detection": {
@@ -39,7 +39,7 @@
       }
     },
     "tts": {
-      "model_id": "eleven_flash_v2_5",
+      "model_id": "eleven_flash_v2",
       "voice_id": "{VOICE_ID_EN}"
     },
     "conversation": {
@@ -52,7 +52,8 @@
             "first_message": "வணக்கம், நான் {{institute_name}} சார்பாக அழைக்கும் ஒரு தானியங்கி AI உதவியாளர். இந்த அழைப்பு தரம் மற்றும் பதிவுகளுக்காகப் பதிவு செய்யப்படுகிறது. நீங்கள் விரும்பினால் ஆங்கிலம் அல்லது இந்தியிலும் பேசலாம்."
           },
           "tts": {
-            "voice_id": "{VOICE_ID_TA}"
+            "voice_id": "{VOICE_ID_TA}",
+            "model_id": "eleven_flash_v2_5"
           }
         }
       },
@@ -62,13 +63,17 @@
             "first_message": "नमस्ते, मैं {{institute_name}} की ओर से बात कर रहा एक स्वचालित AI सहायक हूँ। यह कॉल गुणवत्ता और रिकॉर्ड के लिए रिकॉर्ड की जा रही है। आप चाहें तो मैं अंग्रेज़ी या तमिल में भी बात कर सकता हूँ।"
           },
           "tts": {
-            "voice_id": "{VOICE_ID_HI}"
+            "voice_id": "{VOICE_ID_HI}",
+            "model_id": "eleven_flash_v2_5"
           }
         }
       }
     }
   },
   "platform_settings": {
+    "call_limits": {
+      "bursting_enabled": false
+    },
     "auth": {
       "enable_auth": true,
       "allowlist": [

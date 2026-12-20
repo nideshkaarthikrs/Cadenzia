@@ -17,12 +17,10 @@ from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.providers.voice.adapters import (
-    DemoContext,
     VoiceApiError,
     VoiceBackend,
     get_voice_backend,
     get_voice_provider,
-    require_demo_context,
 )
 from app.providers.voice.base import VoiceProviderError
 
@@ -77,25 +75,24 @@ class EndCallRequest(BaseModel):
 @router.post("/voice/sessions")
 async def create_session(
     body: SessionRequest,
-    ctx: DemoContext = Depends(require_demo_context),
     backend: VoiceBackend = Depends(get_voice_backend),
 ):
-    due = await backend.get_due(ctx.org_id, body.due_id)
+    due = await backend.get_due(body.due_id)
     if due is None:
         raise VoiceApiError(404, "DUE_NOT_FOUND", "Due not found")
 
-    checks = await backend.check_call_compliance(ctx.org_id, body.due_id)
+    checks = await backend.check_call_compliance(body.due_id)
     if any(not c.passed for c in checks):
         raise VoiceApiError(
             409, "BLOCKED_BY_COMPLIANCE", "Call blocked by compliance checks",
             {"compliance": [c.model_dump() for c in checks]},
         )
 
-    call = await backend.create_call(ctx.org_id, body.due_id, body.mode, ctx.user_id)
+    call = await backend.create_call(body.due_id, body.mode)
     try:
         session = await get_voice_provider(body.mode).create_session(due, call)
     except VoiceProviderError as e:
-        await backend.end_call(ctx.org_id, call.call_id, 0, due.preferred_language, [], "session_failed")
+        await backend.end_call(call.call_id, 0, due.preferred_language, [], "session_failed")
         if e.code == "VOICE_NOT_CONFIGURED":
             raise VoiceApiError(503, "VOICE_NOT_CONFIGURED", "Live voice is not configured") from None
         raise VoiceApiError(502, "VOICE_PROVIDER_ERROR", "Voice provider request failed") from None
@@ -122,16 +119,15 @@ async def create_session(
 async def end_call(
     call_id: UUID,
     body: EndCallRequest,
-    ctx: DemoContext = Depends(require_demo_context),
     backend: VoiceBackend = Depends(get_voice_backend),
 ):
-    call = await backend.get_call(ctx.org_id, call_id)
+    call = await backend.get_call(call_id)
     if call is None:
         raise VoiceApiError(404, "CALL_NOT_FOUND", "Call not found")
     # Idempotent: a repeated end (e.g. browser retry) returns ok and keeps the first result.
     if not call.ended:
         await backend.end_call(
-            ctx.org_id, call_id, body.duration_seconds, body.language_detected,
+            call_id, body.duration_seconds, body.language_detected,
             [line.model_dump(mode="json") for line in body.transcript], body.outcome_code,
         )
     return {"ok": True}

@@ -1,5 +1,6 @@
 import json
 import uuid
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -8,24 +9,52 @@ from fastapi.testclient import TestClient
 
 from app.api.v1 import voice_sessions
 from app.providers.voice import elevenlabs
-from app.providers.voice.adapters import (
-    DEMO_ORG_ID, InMemoryVoiceBackend, fixture_due_id, get_voice_backend,
-)
+from app.providers.voice.adapters import CallInfo, ComplianceCheck, DueInfo, get_voice_backend
 
-KEY = "demo-secret"
 SECRET_API_KEY = "sk_test_SUPERSECRET"
-DUE = fixture_due_id("DEMO_VERIFIED")
-HEADERS = {"X-Demo-Key": KEY, "X-Org-Id": str(DEMO_ORG_ID)}
+ORG = uuid.uuid4()
+DUE = uuid.uuid4()
+HEADERS: dict[str, str] = {}  # auth is Backend's dashboard_context, overridden away here
+
+
+class FakeVoiceBackend:
+    """In-memory stand-in with the same interface as DbVoiceBackend."""
+
+    def __init__(self):
+        self.dues = {DUE: DueInfo(due_id=DUE, org_id=ORG, guardian_first_name="Ramesh", preferred_language="en",
+                                  institute_name="Apex Learning Academy, Chennai", grievance_contact="+91 44 4000 1234")}
+        self.calls: dict[uuid.UUID, CallInfo] = {}
+        self.ended: dict[uuid.UUID, dict] = {}
+        self.blocked: dict[uuid.UUID, str] = {}
+
+    async def get_due(self, due_id):
+        return self.dues.get(due_id)
+
+    async def check_call_compliance(self, due_id):
+        names = ["calling_window", "frequency_caps", "opted_out", "active_pause", "consent", "due_open"]
+        return [ComplianceCheck(check=n, passed=n != self.blocked.get(due_id), detail=n) for n in names]
+
+    async def create_call(self, due_id, mode):
+        call = CallInfo(call_id=uuid.uuid4(), org_id=ORG, due_id=due_id, mode=mode)
+        self.calls[call.call_id] = call
+        return call
+
+    async def get_call(self, call_id):
+        return self.calls.get(call_id)
+
+    async def end_call(self, call_id, duration_seconds, language_detected, transcript, outcome_code):
+        self.calls[call_id].ended = True
+        self.ended[call_id] = dict(duration_seconds=duration_seconds, language_detected=language_detected,
+                                   transcript=transcript, outcome_code=outcome_code, at=datetime.now(timezone.utc))
 
 
 @pytest.fixture
 def backend():
-    return InMemoryVoiceBackend()
+    return FakeVoiceBackend()
 
 
 @pytest.fixture
 def client(backend, monkeypatch):
-    monkeypatch.setenv("DEMO_ACCESS_KEY", KEY)
     monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
     monkeypatch.delenv("ELEVENLABS_AGENT_ID", raising=False)
     app = FastAPI()
@@ -44,17 +73,6 @@ def end_body(**kw):
     return {**body, **kw}
 
 
-def test_demo_key_missing_and_wrong(client):
-    r = post_session(client, headers={"X-Org-Id": str(DEMO_ORG_ID)})
-    assert r.status_code == 401 and r.json()["error"]["code"] == "INVALID_DEMO_KEY"
-    r = post_session(client, headers={**HEADERS, "X-Demo-Key": "nope"})
-    assert r.status_code == 401
-
-
-def test_demo_key_not_configured(client, monkeypatch):
-    monkeypatch.delenv("DEMO_ACCESS_KEY")
-    r = post_session(client)
-    assert r.status_code == 503 and r.json()["error"]["code"] == "DEMO_KEY_NOT_CONFIGURED"
 
 
 def test_unknown_due(client):
@@ -80,18 +98,17 @@ def test_mock_session_success(client):
     assert dv["guardian_first_name"] == "Ramesh"
     assert dv["institute_name"] == "Apex Learning Academy, Chennai"
     assert dv["preferred_language"] == "en" and dv["grievance_contact"]
-    assert {c["check"] for c in d["compliance"]} == {
-        "calling_window", "frequency_cap", "opt_out", "reminders_paused"}
+    assert {c["check"] for c in d["compliance"]} >= {"calling_window", "opted_out", "due_open"}
     assert all(c["passed"] for c in d["compliance"])
 
 
 def test_compliance_block(client, backend):
-    backend.blocked[DUE] = "opt_out"
+    backend.blocked[DUE] = "opted_out"
     r = post_session(client)
     assert r.status_code == 409
     e = r.json()["error"]
     assert e["code"] == "BLOCKED_BY_COMPLIANCE"
-    assert [c for c in e["details"]["compliance"] if not c["passed"]][0]["check"] == "opt_out"
+    assert [c for c in e["details"]["compliance"] if not c["passed"]][0]["check"] == "opted_out"
     assert backend.calls == {}
 
 
@@ -145,13 +162,6 @@ def test_end_call_and_idempotent(client, backend):
     assert backend.ended[uuid.UUID(call_id)]["outcome_code"] == "claim_verified"
 
 
-def test_end_call_unknown_and_other_org(client):
-    r = client.post(f"/api/v1/voice/calls/{uuid.uuid4()}/end", json=end_body(), headers=HEADERS)
-    assert r.status_code == 404 and r.json()["error"]["code"] == "CALL_NOT_FOUND"
-    call_id = post_session(client).json()["call_id"]
-    other = {**HEADERS, "X-Org-Id": str(uuid.uuid4())}
-    assert client.post(f"/api/v1/voice/calls/{call_id}/end", json=end_body(), headers=other).status_code == 404
-
 
 def test_transcript_too_large(client):
     call_id = post_session(client).json()["call_id"]
@@ -161,3 +171,8 @@ def test_transcript_too_large(client):
     assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
     long = {**line, "text": "x" * 2001}
     assert client.post(url, json=end_body(transcript=[long]), headers=HEADERS).status_code == 422
+
+
+def test_end_call_unknown(client):
+    r = client.post(f"/api/v1/voice/calls/{uuid.uuid4()}/end", json=end_body(), headers=HEADERS)
+    assert r.status_code == 404 and r.json()["error"]["code"] == "CALL_NOT_FOUND"

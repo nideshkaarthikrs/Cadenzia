@@ -1,27 +1,31 @@
-"""Seam between the voice endpoints and Backend's services.
+"""Seam between the voice session endpoints and Backend's services.
 
-Backend: implement `VoiceBackend` on top of your call_records / compliance
-services, then change `get_voice_backend()` and replace `require_demo_context`.
+`DbVoiceBackend` wraps Backend's request Context (auth via `dashboard_context`),
+`services.calls.create_call/end_call` and `services.routing.compliance`.
+Tests swap it for an in-memory fake through `get_voice_backend`.
 """
 from __future__ import annotations
 
-import hmac
 import os
-import uuid
-from datetime import datetime, timezone
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
-from fastapi import Header
+from fastapi import Depends
 from pydantic import BaseModel
 
+from app import models as m
+from app.core import ApiError, Context, dashboard_context, get
 from app.providers.voice.base import VoiceProvider
 from app.providers.voice.elevenlabs import ElevenLabsVoiceProvider
 from app.providers.voice.mock import MockVoiceProvider
+from app.services import calls as call_service
+from app.services.routing import check, compliance
+
+DEFAULT_GRIEVANCE_CONTACT = "+91 44 4000 1234"
 
 
 class VoiceApiError(Exception):
-    """Raised anywhere in the voice routes; rendered in the contract error shape."""
+    """Raised in the voice routes; rendered in the contract error shape (with details)."""
 
     def __init__(self, status: int, code: str, message: str, details: dict[str, Any] | None = None):
         self.status, self.code, self.message, self.details = status, code, message, details or {}
@@ -51,127 +55,86 @@ class ComplianceCheck(BaseModel):
     detail: str
 
 
-class DemoContext(BaseModel):
-    org_id: UUID
-    user_id: UUID | None = None
-
-
 class VoiceBackend(Protocol):
-    async def get_due(self, org_id: UUID, due_id: UUID) -> DueInfo | None: ...
+    async def get_due(self, due_id: UUID) -> DueInfo | None: ...
 
-    async def check_call_compliance(self, org_id: UUID, due_id: UUID) -> list[ComplianceCheck]:
-        """Calling window, frequency caps, opt-out, pause."""
+    async def check_call_compliance(self, due_id: UUID) -> list[ComplianceCheck]: ...
+
+    async def create_call(self, due_id: UUID, mode: str) -> CallInfo:
+        """Reserve and COMMIT the call before any external token request."""
         ...
 
-    async def create_call(self, org_id: UUID, due_id: UUID, mode: str, user_id: UUID | None) -> CallInfo: ...
-
-    async def get_call(self, org_id: UUID, call_id: UUID) -> CallInfo | None: ...
+    async def get_call(self, call_id: UUID) -> CallInfo | None: ...
 
     async def end_call(
-        self,
-        org_id: UUID,
-        call_id: UUID,
-        duration_seconds: int,
-        language_detected: str,
-        transcript: list[dict[str, Any]],
-        outcome_code: str,
+        self, call_id: UUID, duration_seconds: int, language_detected: str,
+        transcript: list[dict[str, Any]], outcome_code: str,
     ) -> None: ...
 
 
-# --- TEMP: replace with Backend's services/calls + compliance at Sync 1 ---------------
-
-FIXTURES = {  # key: (guardian first name, preferred language)
-    "DEMO_VERIFIED": ("Ramesh", "en"),
-    "DEMO_NOT_FOUND": ("Priya", "en"),
-    "DEMO_INSTALMENT": ("Lakshmi", "ta"),
-    "DEMO_DISCOUNT_REFUND": ("Suresh", "en"),
-    "DEMO_COMPLAINT": ("Fatima", "hi"),
-}
-INSTITUTE_NAME = "Apex Learning Academy, Chennai"
-DEMO_ORG_ID = uuid.uuid5(uuid.NAMESPACE_URL, "cadenzia/voice-temp/org")
+async def _get_or_none(ctx: Context, table, entity_id):
+    try:
+        return await get(ctx.db, table, ctx.org_id, entity_id)
+    except ApiError as e:
+        if e.status == 404:
+            return None
+        raise
 
 
-def fixture_due_id(key: str) -> UUID:
-    return uuid.uuid5(uuid.NAMESPACE_URL, f"cadenzia/voice-temp/{key}")
+def _call_info(row) -> CallInfo:
+    return CallInfo(
+        call_id=row["id"], org_id=row["organization_id"], due_id=row["due_id"],
+        mode=row["mode"], ended=row["ended_at"] is not None,
+    )
 
 
-class InMemoryVoiceBackend:
-    # TEMP: replace with Backend's services/calls + compliance at Sync 1
-    def __init__(self) -> None:
-        grievance = os.environ.get("GRIEVANCE_CONTACT") or "+91 44 4000 1234"
-        self.dues = {
-            fixture_due_id(k): DueInfo(
-                due_id=fixture_due_id(k), org_id=DEMO_ORG_ID, guardian_first_name=name,
-                preferred_language=lang, institute_name=INSTITUTE_NAME, grievance_contact=grievance,
-            )
-            for k, (name, lang) in FIXTURES.items()
-        }
-        self.calls: dict[UUID, CallInfo] = {}
-        self.ended: dict[UUID, dict[str, Any]] = {}
-        self.blocked: dict[UUID, str] = {}  # due_id -> failing check name (tests/demo)
+class DbVoiceBackend:
+    def __init__(self, ctx: Context):
+        self.ctx = ctx
 
-    async def get_due(self, org_id, due_id):
-        due = self.dues.get(due_id)
-        return due if due and due.org_id == org_id else None
-
-    async def check_call_compliance(self, org_id, due_id):
-        names = {
-            "calling_window": "Within 08:00-19:00 IST (or demo override)",
-            "frequency_cap": "Under daily/weekly call caps",
-            "opt_out": "Guardian has not opted out",
-            "reminders_paused": "Reminders are not paused",
-        }
-        failing = self.blocked.get(due_id)
-        return [
-            ComplianceCheck(check=c, passed=c != failing, detail=("Blocked: " if c == failing else "") + d)
-            for c, d in names.items()
-        ]
-
-    async def create_call(self, org_id, due_id, mode, user_id):
-        call = CallInfo(call_id=uuid.uuid4(), org_id=org_id, due_id=due_id, mode=mode)
-        self.calls[call.call_id] = call
-        return call
-
-    async def get_call(self, org_id, call_id):
-        call = self.calls.get(call_id)
-        return call if call and call.org_id == org_id else None
-
-    async def end_call(self, org_id, call_id, duration_seconds, language_detected, transcript, outcome_code):
-        call = await self.get_call(org_id, call_id)
-        if call is None:
-            return
-        call.ended = True
-        self.ended[call_id] = dict(
-            duration_seconds=duration_seconds, language_detected=language_detected,
-            transcript=transcript, outcome_code=outcome_code, ended_at=datetime.now(timezone.utc),
+    async def get_due(self, due_id):
+        due = await _get_or_none(self.ctx, m.dues, due_id)
+        if due is None:
+            return None
+        guardian = await get(self.ctx.db, m.guardians, self.ctx.org_id, due["guardian_id"])
+        lang = guardian["preferred_language"] if guardian["preferred_language"] in ("en", "ta", "hi") else "en"
+        return DueInfo(
+            due_id=due["id"], org_id=self.ctx.org_id,
+            guardian_first_name=(guardian["name"] or "").split(" ")[0] or "Guardian",
+            preferred_language=lang, institute_name=self.ctx.org["name"],
+            grievance_contact=self.ctx.org.get("grievance_contact")
+            or os.environ.get("GRIEVANCE_CONTACT") or DEFAULT_GRIEVANCE_CONTACT,
         )
 
+    async def check_call_compliance(self, due_id):
+        due = await get(self.ctx.db, m.dues, self.ctx.org_id, due_id)
+        guardian = await get(self.ctx.db, m.guardians, self.ctx.org_id, due["guardian_id"])
+        checks = await compliance(
+            self.ctx, due, guardian, "voice", allow_demo_complaint=self.ctx.org["is_seeded"],
+        )
+        # create_call also refuses closed dues; surface it as a visible check.
+        checks.append(check("due_open", due["status"] in ("open", "partially_paid"), f"Due status: {due['status']}"))
+        return [ComplianceCheck(**c) for c in checks]
 
-_backend = InMemoryVoiceBackend()
+    async def create_call(self, due_id, mode):
+        row = await call_service.create_call(self.ctx, due_id, mode)
+        await self.ctx.db.commit()
+        return _call_info(row)
+
+    async def get_call(self, call_id):
+        row = await _get_or_none(self.ctx, m.calls, call_id)
+        return _call_info(row) if row else None
+
+    async def end_call(self, call_id, duration_seconds, language_detected, transcript, outcome_code):
+        await call_service.end_call(
+            self.ctx, call_id, duration_seconds, language_detected, transcript, outcome_code,
+        )
+        await self.ctx.db.commit()
 
 
-def get_voice_backend() -> VoiceBackend:
-    return _backend
+async def get_voice_backend(ctx: Context = Depends(dashboard_context)) -> VoiceBackend:
+    return DbVoiceBackend(ctx)
 
 
 def get_voice_provider(mode: str) -> VoiceProvider:
     return ElevenLabsVoiceProvider() if mode == "live" else MockVoiceProvider()
-
-
-async def require_demo_context(
-    x_demo_key: str | None = Header(None),
-    x_org_id: str | None = Header(None),
-    x_user_id: str | None = Header(None),
-) -> DemoContext:
-    # TEMP: Backend provides the real dependency.
-    expected = os.environ.get("DEMO_ACCESS_KEY")
-    if not expected:
-        raise VoiceApiError(503, "DEMO_KEY_NOT_CONFIGURED", "Demo access key is not configured")
-    if not x_demo_key or not hmac.compare_digest(x_demo_key.encode(), expected.encode()):
-        raise VoiceApiError(401, "INVALID_DEMO_KEY", "Missing or invalid demo access key")
-    try:
-        org_id = UUID(x_org_id or "")
-        user_id = UUID(x_user_id) if x_user_id else None
-    except ValueError:
-        raise VoiceApiError(400, "INVALID_ORG", "X-Org-Id / X-User-Id must be UUIDs") from None
-    return DemoContext(org_id=org_id, user_id=user_id)
