@@ -165,3 +165,21 @@ export const api = {
   jobs: (filters: Record<string, string | number | undefined>) =>
     request<Page<ScheduledJob>>("/jobs" + params(filters)),
 };
+
+export async function getOutstandingFees(): Promise<number> {
+  const first = await api.dues({ page: 1, page_size: 100 });
+  const remainingPages = Math.max(
+    0,
+    Math.ceil(first.total / first.page_size) - 1,
+  );
+  const remaining = await Promise.all(
+    Array.from({ length: remainingPages }, (_, index) =>
+      api.dues({ page: index + 2, page_size: first.page_size }),
+    ),
+  );
+  const dues = [first, ...remaining].flatMap((page) => page.items);
+  return dues.reduce((total, due) => {
+    if (due.status === "paid" || due.status === "written_off") return total;
+    return total + Math.max(0, due.amount_paise - due.paid_paise);
+  }, 0);
+}

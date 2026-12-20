@@ -9,6 +9,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
+  BarChart3,
   BookOpen,
   Building2,
   ChevronLeft,
@@ -36,6 +37,7 @@ const nav = [
   { href: "/receivables", title: "Receivables", icon: Wallet },
   { href: "/queue", title: "Resolution queue", icon: ClipboardCheck },
   { href: "/voice-console", title: "Voice console", icon: Mic },
+  { href: "/analytics", title: "Analytics", icon: BarChart3 },
   { href: "/policies", title: "Policies", icon: Settings2 },
   { href: "/audit", title: "Audit log", icon: FileText },
 ];
@@ -117,9 +119,11 @@ function ShellContent({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="Main navigation">
           <div className="nav-label">Workspace</div>
-          {nav.map((n, i) => (
+          {nav.map((n) => (
             <div key={n.href}>
-              {i === 4 && <div className="nav-label mt-7">Administration</div>}
+              {n.href === "/policies" && (
+                <div className="nav-label mt-7">Administration</div>
+              )}
               <Link
                 href={n.href}
                 prefetch={n.href !== "/voice-console"}

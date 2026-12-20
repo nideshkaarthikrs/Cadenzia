@@ -5,6 +5,7 @@ export const keys = {
   breakdown: ["breakdown"] as const,
   feed: ["feed"] as const,
   dues: (filters?: object) => ["dues", ...(filters ? [filters] : [])] as const,
+  outstanding: ["dues", "outstanding-summary"] as const,
   due: (id: string) => ["due", id] as const,
   claims: (page = 1) => ["claims", page] as const,
   escalations: (page = 1) => ["escalations", page] as const,
