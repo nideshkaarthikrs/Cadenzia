@@ -25,4 +25,6 @@ In Vercel, set `NEXT_PUBLIC_DEMO_ORG_ID` and `NEXT_PUBLIC_DEMO_USER_ID` to the n
 
 ## Contributors
 
-- **SRISANJAYG** — Backend, PostgreSQL and Supabase setup, Render deployment, and Razorpay Test Mode integration.
+- [SRISANJAY G](https://github.com/SRISANJAYG) — Backend, PostgreSQL and Supabase setup, Render deployment, and Razorpay Test Mode integration.
+- [Nidesh Kaarthik R S](https://github.com/nideshkaarthikrs) — Voice AI agent and ElevenLabs integration.
+- [Prithviraj S](https://github.com/Prithviiraj-7) — Frontend and dashboard integration.
