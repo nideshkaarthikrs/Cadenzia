@@ -75,7 +75,7 @@ export default function AuditPage() {
           Jobs
         </button>
       </div>
-      <section className="panel">
+      <section className="ledger-panel">
         <div className="filters">
           {tab === "audit" ? (
             <>

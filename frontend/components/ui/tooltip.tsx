@@ -16,7 +16,7 @@ export function Tooltip({
         <Primitive.Portal>
           <Primitive.Content sideOffset={6} className="tooltip-content">
             {content}
-            <Primitive.Arrow className="fill-neutral-900" />
+            <Primitive.Arrow className="fill-popover" />
           </Primitive.Content>
         </Primitive.Portal>
       </Primitive.Root>

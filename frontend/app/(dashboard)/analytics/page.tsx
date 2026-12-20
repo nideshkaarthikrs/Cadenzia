@@ -1,29 +1,21 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import {
-  CircleDollarSign,
-  FileCheck2,
-  Play,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
+import { FileCheck2, ShieldCheck, Wallet } from "lucide-react";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query-keys";
 import { money, number } from "@/lib/format";
 import { useAction } from "@/hooks/use-action";
 import {
   ErrorState,
+  EmptyState,
   KpiCard,
   LoadingState,
   PageHeader,
 } from "@/components/dashboard/primitives";
-import { CostChart } from "@/components/charts/analytics";
+import { CostChart, VerificationTrend } from "@/components/charts/analytics";
 import { Button } from "@/components/ui/button";
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
 import { Badge } from "@/components/ui/badge";
-
-function savings(routing: number, fixed: number) {
-  return fixed > 0 ? Math.round((1 - routing / fixed) * 100) : null;
-}
 
 export default function AnalyticsPage() {
   const overview = useQuery({
@@ -34,6 +26,11 @@ export default function AnalyticsPage() {
   const benchmark = useQuery({
     queryKey: keys.benchmark,
     queryFn: api.benchmark,
+  });
+  const trend = useQuery({
+    queryKey: keys.trend,
+    queryFn: api.trend,
+    refetchInterval: 5000,
   });
   const runBenchmark = useAction(
     () => api.runBenchmark(),
@@ -52,40 +49,18 @@ export default function AnalyticsPage() {
           fixed: d.cost_per_verified_resolution_paise.fixed_calling,
         }
       : null;
-  const saved = comparison
-    ? savings(comparison.routing, comparison.fixed)
-    : null;
-  const overviewSavings = d
-    ? savings(
-        d.cost_per_verified_resolution_paise.routing,
-        d.cost_per_verified_resolution_paise.fixed_calling,
-      )
-    : null;
 
   return (
     <>
       <PageHeader
         title="Analytics"
-        description="Measure the impact of verification, channel routing, and automation."
+        description="Track collection outcomes, verification and routing performance."
         actions={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => {
-                overview.refetch();
-                benchmark.refetch();
-              }}
-            >
-              <RefreshCw /> Refresh
-            </Button>
-            <Button
-              onClick={() => runBenchmark.mutate()}
-              disabled={runBenchmark.isPending}
-            >
-              <Play />
-              {runBenchmark.isPending ? "Running…" : "Run benchmark"}
-            </Button>
-          </>
+          <InteractiveHoverButton
+            onClick={() => runBenchmark.mutate()}
+            disabled={runBenchmark.isPending}
+            text={runBenchmark.isPending ? "Running…" : "Run benchmark"}
+          />
         }
       />
       {overview.isPending ? (
@@ -97,25 +72,18 @@ export default function AnalyticsPage() {
       ) : d ? (
         <>
           <div className="flex items-center gap-2 mb-3 text-xs muted">
-            <span className="w-2 h-2 rounded-full bg-emerald-600" />
-            Operational impact {d.is_seeded_data && <Badge>Demo data</Badge>}
+            <span className="w-2 h-2 rounded-full bg-primary" />
+            Collection outcomes{" "}
+            {d.is_seeded_data && <Badge className="badge-amber">Demo data</Badge>}
             <span className="ml-auto">Updates every 5s</span>
           </div>
-          <div className="kpi-grid">
+          <div className="kpi-grid analytics-kpi-grid">
             <KpiCard
-              title="Cost per resolution"
-              value={d.cost_per_verified_resolution_paise.routing}
+              title="Verified collections"
+              value={d.verified_recovered_paise}
               currency
-              icon={<CircleDollarSign size={16} />}
-              delta={
-                overviewSavings !== null && overviewSavings > 0
-                  ? overviewSavings + "% saved"
-                  : undefined
-              }
-              description={
-                "vs " +
-                money(d.cost_per_verified_resolution_paise.fixed_calling)
-              }
+              icon={<Wallet size={16} />}
+              description="Reconciled payments"
             />
             <KpiCard
               title="Reminders prevented"
@@ -130,15 +98,9 @@ export default function AnalyticsPage() {
               description="Automatically matched claims"
             />
             <KpiCard
-              title="Staff hours saved"
-              value={d.staff_hours_saved}
-              tooltip={
-                d.staff_hours_assumptions.minutes_per_manual_call +
-                " minutes per manual call; " +
-                d.staff_hours_assumptions.minutes_per_manual_claim_check +
-                " minutes per manual claim check."
-              }
-              description="Estimated manual effort"
+              title="Pending claim reviews"
+              value={d.claims_pending_review}
+              description="Awaiting a human decision"
             />
           </div>
         </>
@@ -150,11 +112,6 @@ export default function AnalyticsPage() {
               <h2>Routing efficiency</h2>
               <p>Cost per verified resolution</p>
             </div>
-            {saved !== null && (
-              <Badge className={saved >= 0 ? "badge-green" : "badge-amber"}>
-                {saved >= 0 ? saved + "% saved" : Math.abs(saved) + "% higher"}
-              </Badge>
-            )}
           </div>
           {comparison ? (
             <>
@@ -163,8 +120,8 @@ export default function AnalyticsPage() {
                   <span className="w-2 h-2 bg-primary rounded-sm" /> Routing
                 </span>
                 <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 bg-[#c8d5d1] rounded-sm" /> Fixed
-                  calling
+                  <span className="w-2 h-2 bg-chart-baseline rounded-sm" />{" "}
+                  Fixed calling
                 </span>
                 {b?.is_simulated && <span className="ml-auto">Simulated</span>}
               </div>
@@ -197,6 +154,11 @@ export default function AnalyticsPage() {
           </div>
           {benchmark.isPending ? (
             <LoadingState />
+          ) : benchmark.isError ? (
+            <ErrorState
+              error={benchmark.error}
+              retry={() => benchmark.refetch()}
+            />
           ) : b ? (
             <div className="table-wrap">
               <table className="data-table">
@@ -260,7 +222,6 @@ export default function AnalyticsPage() {
                   onClick={() => runBenchmark.mutate()}
                   disabled={runBenchmark.isPending}
                 >
-                  <Play />{" "}
                   {runBenchmark.isPending ? "Running…" : "Run benchmark"}
                 </Button>
               </div>
@@ -268,6 +229,23 @@ export default function AnalyticsPage() {
           )}
         </section>
       </div>
+      <section className="panel mt-5">
+        <div className="panel-head">
+          <div>
+            <h2>Verified collections trend</h2>
+            <p>Reconciled payment history</p>
+          </div>
+        </div>
+        {trend.isPending ? (
+          <LoadingState />
+        ) : trend.isError ? (
+          <ErrorState error={trend.error} retry={() => trend.refetch()} />
+        ) : trend.data.points.length ? (
+          <VerificationTrend data={trend.data} />
+        ) : (
+          <EmptyState title="No recovery data" />
+        )}
+      </section>
     </>
   );
 }

@@ -3,13 +3,14 @@ import { useForm, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Save, Play } from "lucide-react";
+import { AlertTriangle, Play } from "lucide-react";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query-keys";
 import { useAction } from "@/hooks/use-action";
 import { money, label } from "@/lib/format";
 import type { Policy } from "@/types/api";
 import { Button } from "@/components/ui/button";
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -73,6 +74,8 @@ function PolicyForm({ policy }: { policy: Policy }) {
   const form = useForm<Policy>({
     resolver: zodResolver(schema),
     defaultValues: policy,
+    values: policy,
+    resetOptions: { keepDirtyValues: true },
   });
   const save = useAction((p: Policy) => api.savePolicy(p), "Policies saved");
   const humanTypes = [
@@ -165,13 +168,11 @@ function PolicyForm({ policy }: { policy: Policy }) {
         </p>
       )}
       <div className="flex justify-end">
-        <Button
+        <InteractiveHoverButton
           disabled={save.isPending || !form.formState.isDirty}
           type="submit"
-        >
-          <Save />
-          {save.isPending ? "Saving…" : "Save policies"}
-        </Button>
+          text={save.isPending ? "Saving…" : "Save policies"}
+        />
       </div>
     </form>
   );
@@ -221,11 +222,11 @@ export default function PoliciesPage() {
                     <span className="muted">to</span>
                     <Badge>{org.data.calling_window.end}</Badge>
                   </div>
-                  <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                    <p className="flex items-center gap-2 font-semibold text-amber-800">
+                  <div className="mt-5 rounded-lg border border-warning-border bg-warning-surface p-3">
+                    <p className="flex items-center gap-2 font-semibold text-warning">
                       <AlertTriangle size={16} /> Demo override
                     </p>
-                    <p className="text-xs text-amber-900 mt-2">
+                    <p className="text-xs text-warning mt-2">
                       Enable only for synthetic demo scenarios. Overrides are
                       audited.
                     </p>
@@ -260,6 +261,11 @@ export default function PoliciesPage() {
             </div>
             {benchmark.isPending ? (
               <LoadingState />
+            ) : benchmark.isError ? (
+              <ErrorState
+                error={benchmark.error}
+                retry={() => benchmark.refetch()}
+              />
             ) : b ? (
               <>
                 <div className="px-5">

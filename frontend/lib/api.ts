@@ -1,4 +1,10 @@
-import { API_BASE_URL, DEMO_KEY_STORAGE, USE_MOCK_API } from "./config";
+import {
+  API_BASE_URL,
+  API_CONFIGURATION_ERROR,
+  DEMO_KEY_STORAGE,
+  DEMO_ORG_ID,
+  DEMO_USER_ID,
+} from "./config";
 import type {
   ApiErrorBody,
   AuditLog,
@@ -47,21 +53,32 @@ export async function request<T>(
   key = demoKey(),
 ): Promise<T> {
   try {
-    if (USE_MOCK_API) {
-      const { mockRequest } = await import("./mock");
-      return (await mockRequest(path, init, key)) as T;
+    if (API_CONFIGURATION_ERROR) {
+      throw new ApiError(503, "API_NOT_CONFIGURED", API_CONFIGURATION_ERROR);
     }
     const headers = new Headers(init.headers);
-    headers.set("X-Org-Id", process.env.NEXT_PUBLIC_DEMO_ORG_ID || "");
-    headers.set("X-User-Id", process.env.NEXT_PUBLIC_DEMO_USER_ID || "");
+    headers.set("X-Org-Id", DEMO_ORG_ID);
+    headers.set("X-User-Id", DEMO_USER_ID);
     headers.set("X-Demo-Key", key);
     if (typeof init.body === "string")
       headers.set("Content-Type", "application/json");
-    const response = await fetch(API_BASE_URL + path, {
-      ...init,
-      headers,
-      cache: "no-store",
-    });
+    let response: Response;
+    try {
+      response = await fetch(API_BASE_URL + path, {
+        ...init,
+        headers,
+        cache: "no-store",
+      });
+    } catch (error) {
+      if (error instanceof TypeError) {
+        throw new ApiError(
+          503,
+          "BACKEND_UNREACHABLE",
+          "Unable to connect to the workspace backend. Check the connection and try again.",
+        );
+      }
+      throw error;
+    }
     if (!response.ok) {
       const payload = (await response
         .json()
@@ -104,16 +121,35 @@ export const params = (
   return qs.size ? "?" + qs.toString() : "";
 };
 export const api = {
-  org: (key?: string) => request<Organisation>("/orgs/current", {}, key),
+  org: async (key?: string) => {
+    const org = await request<Organisation>("/orgs/current", {}, key);
+    if (
+      !org ||
+      typeof org.id !== "string" ||
+      typeof org.name !== "string" ||
+      typeof org.calling_window?.start !== "string" ||
+      typeof org.calling_window?.end !== "string"
+    ) {
+      throw new ApiError(
+        502,
+        "INVALID_ORGANISATION_RESPONSE",
+        "The workspace backend returned an invalid organisation response.",
+      );
+    }
+    return org;
+  },
   override: (active: boolean) =>
     post<Organisation>("/orgs/current/demo-override", { active }),
   overview: () => request<Overview>("/analytics/overview"),
   trend: () => request<Trend>("/analytics/trend?days=30"),
   breakdown: () => request<Breakdown>("/analytics/breakdown"),
   feed: () => request<{ items: FeedItem[] }>("/analytics/feed?limit=20"),
-  dues: (filters: Record<string, string | number | boolean | undefined>) =>
-    request<Page<DueRow>>("/dues" + params(filters)),
-  due: (id: string) => request<DueDetail>("/dues/" + id),
+  dues: (
+    filters: Record<string, string | number | boolean | undefined>,
+    signal?: AbortSignal,
+  ) => request<Page<DueRow>>("/dues" + params(filters), { signal }),
+  due: (id: string, signal?: AbortSignal) =>
+    request<DueDetail>("/dues/" + id, { signal }),
   router: () => post<RouterResult>("/router/run"),
   logClaim: (id: string, body: ClaimInput) =>
     post<ClaimResult>("/dues/" + id + "/claims", body),
@@ -148,7 +184,14 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(policy),
     }),
-  benchmark: () => request<Benchmark>("/benchmark/latest"),
+  benchmark: async () => {
+    try {
+      return await request<Benchmark>("/benchmark/latest");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
   runBenchmark: () => post<Benchmark>("/benchmark/run"),
   importCsv: (kind: "dues" | "transactions", file: File, dryRun: boolean) => {
     const form = new FormData();
@@ -166,15 +209,15 @@ export const api = {
     request<Page<ScheduledJob>>("/jobs" + params(filters)),
 };
 
-export async function getOutstandingFees(): Promise<number> {
-  const first = await api.dues({ page: 1, page_size: 100 });
+export async function getOutstandingFees(signal?: AbortSignal): Promise<number> {
+  const first = await api.dues({ page: 1, page_size: 100 }, signal);
   const remainingPages = Math.max(
     0,
     Math.ceil(first.total / first.page_size) - 1,
   );
   const remaining = await Promise.all(
     Array.from({ length: remainingPages }, (_, index) =>
-      api.dues({ page: index + 2, page_size: first.page_size }),
+      api.dues({ page: index + 2, page_size: first.page_size }, signal),
     ),
   );
   const dues = [first, ...remaining].flatMap((page) => page.items);

@@ -29,7 +29,7 @@ export function DueDrawer({
 }) {
   const query = useQuery({
     queryKey: keys.due(id || ""),
-    queryFn: () => api.due(id!),
+    queryFn: ({ signal }) => api.due(id!, signal),
     enabled: !!id,
   });
   const d = query.data?.due;
@@ -68,7 +68,7 @@ export function DueDrawer({
                 </div>
                 <p className="text-xs muted mt-5">Outstanding balance</p>
                 <strong className="text-3xl tracking-tight">
-                  {money(d.amount_paise - d.paid_paise)}
+                  {money(Math.max(0, d.amount_paise - d.paid_paise))}
                 </strong>
                 <div className="grid grid-cols-2 gap-4 border-t mt-4 pt-4 text-sm">
                   <div>

@@ -1,6 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
-import { animate, useReducedMotion } from "motion/react";
+import { type ReactNode } from "react";
 import {
   AlertCircle,
   ArrowUpRight,
@@ -46,17 +45,6 @@ export function KpiCard({
   delta?: string;
   tooltip?: string;
 }) {
-  const reduced = useReducedMotion();
-  const [current, setCurrent] = useState(value);
-  useEffect(() => {
-    if (reduced) return;
-    const control = animate(0, value, {
-      duration: 0.55,
-      ease: "easeOut",
-      onUpdate: setCurrent,
-    });
-    return () => control.stop();
-  }, [value, reduced]);
   return (
     <article className="panel kpi-card">
       <div className="kpi-title">
@@ -72,13 +60,11 @@ export function KpiCard({
         )}
       </div>
       <p className="kpi-value">
-        {currency
-          ? money(Math.round(reduced ? value : current))
-          : number(reduced ? value : current)}
+        {currency ? money(value) : number(value)}
       </p>
       <div className="flex items-center gap-2 flex-wrap text-[11px] text-muted-foreground">
         {delta && (
-          <span className="inline-flex items-center gap-0.5 font-semibold text-primary">
+          <span className="inline-flex items-center gap-0.5 font-semibold text-success">
             <ArrowUpRight size={12} />
             {delta}
           </span>
@@ -151,7 +137,7 @@ export function PauseBadge({
         {paused ? (
           <Clock3 size={11} />
         ) : (
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+          <span className="w-1.5 h-1.5 rounded-full bg-success" />
         )}
         {paused ? "Paused" : "Active"}
       </Badge>

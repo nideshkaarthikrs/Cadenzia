@@ -1,5 +1,5 @@
 "use client";
-import { useState, useDeferredValue, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
@@ -13,11 +13,11 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  ChevronDown,
   Download,
   FileUp,
   History,
   MoreHorizontal,
-  Play,
   Search,
   Mic,
   FileCheck2,
@@ -25,11 +25,13 @@ import {
 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { api } from "@/lib/api";
+import { VOICE_CONSOLE_ENABLED, VOICE_CONSOLE_PATH } from "@/lib/config";
 import { keys } from "@/lib/query-keys";
-import { date, label, money } from "@/lib/format";
+import { compactNumber, date, label, money, number } from "@/lib/format";
 import { useAction } from "@/hooks/use-action";
 import type { DueRow } from "@/types/api";
 import { Button } from "@/components/ui/button";
+import { InteractiveHoverButton } from "@/components/ui/interactive-hover-button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -67,7 +69,11 @@ const emptyDues: DueRow[] = [];
 export default function ReceivablesPage() {
   "use no memo";
   const [search, setSearch] = useState("");
-  const deferred = useDeferredValue(search);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [status, setStatus] = useState("");
   const [action, setAction] = useState("");
   const [paused, setPaused] = useState("");
@@ -76,7 +82,7 @@ export default function ReceivablesPage() {
   const [id, setId] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const filters = {
-    search: deferred,
+    search: debouncedSearch,
     status,
     action,
     paused,
@@ -87,8 +93,10 @@ export default function ReceivablesPage() {
   };
   const query = useQuery({
     queryKey: keys.dues(filters),
-    queryFn: () => api.dues(filters),
+    queryFn: ({ signal }) => api.dues(filters, signal),
     placeholderData: keepPreviousData,
+    staleTime: 15000,
+    refetchOnWindowFocus: false,
   });
   const router = useAction(
     () => api.router(),
@@ -98,6 +106,10 @@ export default function ReceivablesPage() {
       r.messages_simulated +
       " reminders simulated",
   );
+  const maxPriority = useMemo(() => {
+    const items = query.data?.items || emptyDues;
+    return Math.max(100, ...items.map((d) => d.priority_score));
+  }, [query.data?.items]);
   const columns = useMemo<ColumnDef<DueRow>[]>(
     () => [
       {
@@ -144,7 +156,7 @@ export default function ReceivablesPage() {
         cell: ({ row: { original: d } }) => (
           <div className="whitespace-nowrap">
             <strong>{money(d.amount_paise)}</strong>
-            <p className="text-primary mt-1">{money(d.paid_paise)} paid</p>
+            <p className="text-success mt-1">{money(d.paid_paise)} paid</p>
           </div>
         ),
       },
@@ -155,7 +167,7 @@ export default function ReceivablesPage() {
           <span
             className={
               d.days_overdue > 14 && d.status !== "paid"
-                ? "text-rose-600 font-medium"
+                ? "text-critical font-medium"
                 : "muted"
             }
           >
@@ -222,17 +234,24 @@ export default function ReceivablesPage() {
       {
         accessorKey: "priority_score",
         header: "Priority",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2">
-            <span className="w-10 h-1.5 bg-muted rounded-full overflow-hidden">
-              <span
-                className="block bg-primary h-full rounded-full"
-                style={{ width: row.original.priority_score + "%" }}
-              />
-            </span>
-            {row.original.priority_score}
-          </div>
-        ),
+        cell: ({ row }) => {
+          const score = row.original.priority_score;
+          const pct = Math.min(
+            100,
+            Math.max(0, Math.round((score / maxPriority) * 100)),
+          );
+          return (
+            <div className="flex items-center gap-2 whitespace-nowrap" title={number(score)}>
+              <span className="w-10 h-1.5 bg-muted rounded-full overflow-hidden shrink-0">
+                <span
+                  className="block bg-primary h-full rounded-full"
+                  style={{ width: pct + "%" }}
+                />
+              </span>
+              {compactNumber(score)}
+            </div>
+          );
+        },
       },
       {
         accessorKey: "last_contacted_at",
@@ -260,22 +279,22 @@ export default function ReceivablesPage() {
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content
-                className="z-[60] bg-white border rounded-lg shadow-lg p-1 min-w-[190px] text-xs"
+                className="action-menu"
                 align="end"
                 sideOffset={5}
               >
                 <DropdownMenu.Item asChild>
                   <Link
                     prefetch={false}
-                    className="flex gap-2 p-2 rounded hover:bg-muted outline-none"
-                    href={"/voice-console?due_id=" + d.id}
+                    className="menu-item"
+                    href={VOICE_CONSOLE_PATH + "?due_id=" + encodeURIComponent(d.id)}
                   >
                     <Mic size={15} />
-                    Launch voice call
+                    {VOICE_CONSOLE_ENABLED ? "Launch voice call" : "Open voice console"}
                   </Link>
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
-                  className="flex gap-2 p-2 rounded hover:bg-muted outline-none cursor-pointer"
+                  className="menu-item"
                   onSelect={() => setOverlay({ kind: "claim", due: d })}
                 >
                   <FileCheck2 size={15} />
@@ -283,14 +302,14 @@ export default function ReceivablesPage() {
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
                   disabled={d.paid_paise >= d.amount_paise}
-                  className="flex gap-2 p-2 rounded hover:bg-muted outline-none cursor-pointer data-[disabled]:opacity-40"
+                  className="menu-item"
                   onSelect={() => setOverlay({ kind: "payment", due: d })}
                 >
                   <Link2 size={15} />
                   Generate payment link
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
-                  className="flex gap-2 p-2 rounded hover:bg-muted outline-none cursor-pointer"
+                  className="menu-item"
                   onSelect={() => setId(d.id)}
                 >
                   <History size={15} />
@@ -302,7 +321,7 @@ export default function ReceivablesPage() {
         ),
       },
     ],
-    [],
+    [maxPriority],
   );
   const table = useReactTable({
     data: query.data?.items || emptyDues,
@@ -319,6 +338,7 @@ export default function ReceivablesPage() {
   });
   function reset() {
     setSearch("");
+    setDebouncedSearch("");
     setStatus("");
     setAction("");
     setPaused("");
@@ -330,33 +350,49 @@ export default function ReceivablesPage() {
         title="Receivables"
         description="Review fee dues, verify claims and route the next collection action."
         actions={
-          <Button disabled={router.isPending} onClick={() => router.mutate()}>
-            <Play />
-            {router.isPending ? "Routing…" : "Run channel router"}
-          </Button>
+          <>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <Button variant="outline">
+                  <FileUp /> Import CSV <ChevronDown />
+                </Button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  className="action-menu"
+                  align="end"
+                  sideOffset={5}
+                >
+                  <DropdownMenu.Item
+                    className="menu-item"
+                    onSelect={() => setOverlay({ kind: "dues" })}
+                  >
+                    <FileUp size={15} /> Import fee dues CSV
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className="menu-item"
+                    onSelect={() => setOverlay({ kind: "transactions" })}
+                  >
+                    <FileUp size={15} /> Import bank feed CSV
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+            <Button
+              variant="outline"
+              onClick={() => setOverlay({ kind: "export" })}
+            >
+              <Download /> Export ledger
+            </Button>
+            <InteractiveHoverButton
+              disabled={router.isPending}
+              onClick={() => router.mutate()}
+              text={router.isPending ? "Routing…" : "Run channel router"}
+            />
+          </>
         }
       />
-      <div className="flex flex-wrap gap-2 mb-4">
-        <Button variant="outline" onClick={() => setOverlay({ kind: "dues" })}>
-          <FileUp />
-          Import fee dues CSV
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => setOverlay({ kind: "transactions" })}
-        >
-          <FileUp />
-          Import bank feed CSV
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => setOverlay({ kind: "export" })}
-        >
-          <Download />
-          Export reconciled ledger
-        </Button>
-      </div>
-      <section className="panel">
+      <section className="ledger-panel">
         <div className="panel-head">
           <div>
             <h2>
@@ -427,9 +463,11 @@ export default function ReceivablesPage() {
             <option value="true">Paused</option>
             <option value="false">Active</option>
           </select>
-          <Button variant="ghost" size="sm" onClick={reset}>
-            Clear filters
-          </Button>
+          {(search || status || action || paused) && (
+            <Button variant="ghost" size="sm" onClick={reset}>
+              Clear filters
+            </Button>
+          )}
         </div>
         {query.isPending ? (
           <LoadingState rows={8} />
@@ -437,7 +475,86 @@ export default function ReceivablesPage() {
           <ErrorState error={query.error} retry={() => query.refetch()} />
         ) : (
           <>
-            <div className="table-wrap">
+            {query.data.items.length > 0 && (
+              <div className="mobile-ledger">
+                <div className="mobile-ledger-sort">
+                  <select
+                    aria-label="Sort fee dues"
+                    value={sorting[0]?.id ?? ""}
+                    onChange={(event) => {
+                      setSorting(event.target.value ? [{ id: event.target.value, desc: false }] : []);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">Default order</option>
+                    {table.getAllLeafColumns().filter((column) => column.getCanSort()).map((column) => (
+                      <option key={column.id} value={column.id}>
+                        {String(column.columnDef.header)}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label={sorting[0]?.desc ? "Sort ascending" : "Sort descending"}
+                    disabled={!sorting[0]}
+                    onClick={() => {
+                      setSorting((current) => current.map((sort) => ({ ...sort, desc: !sort.desc })));
+                      setPage(1);
+                    }}
+                  >
+                    {sorting[0]?.desc ? <ArrowDown /> : <ArrowUp />}
+                  </Button>
+                </div>
+                <ul className="divide-y">
+                  {table.getRowModel().rows.map((row) => {
+                    const d = row.original;
+                    const actionCell = row.getVisibleCells().find((cell) => cell.column.id === "actions");
+                    return (
+                      <li key={d.id} className="mobile-due-row">
+                        <div className="flex justify-between items-start gap-2">
+                          <div className="min-w-0">
+                            <button className="font-semibold text-primary text-left" onClick={() => setId(d.id)}>
+                              {d.learner_name}
+                            </button>
+                            <p className="muted text-xs mt-1">{d.guardian_name} · {d.program_name}</p>
+                          </div>
+                          {actionCell && flexRender(actionCell.column.columnDef.cell, actionCell.getContext())}
+                        </div>
+                        <div className="flex justify-between items-end gap-3">
+                          <div>
+                            <p className="muted text-[11px]">Outstanding</p>
+                            <strong className="text-[19px] tracking-tight">{money(Math.max(0, d.amount_paise - d.paid_paise))}</strong>
+                          </div>
+                          <div className="text-right">
+                            <StatusBadge status={d.status} />
+                            <p className={d.days_overdue > 14 && d.status !== "paid" ? "text-xs text-critical mt-1" : "text-xs muted mt-1"}>{d.days_overdue}d overdue</p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-start gap-2">
+                          <ActionBadge action={d.recommended_action} rationale={d.rationale} />
+                          <PauseBadge paused={d.reminders_paused} reason={d.pause_reason} until={d.pause_until} />
+                        </div>
+                        <details className="mobile-due-details">
+                          <summary className="text-xs font-medium text-primary">Account details</summary>
+                          <dl className="grid grid-cols-2 gap-3 text-xs mt-3">
+                            <div><dt className="muted">Total due</dt><dd>{money(d.amount_paise)}</dd></div>
+                            <div><dt className="muted">Verified paid</dt><dd>{money(d.paid_paise)}</dd></div>
+                            <div><dt className="muted">Instalment</dt><dd>{d.instalment_label} · {date(d.due_date)}</dd></div>
+                            <div><dt className="muted">Guardian phone</dt><dd>{d.guardian_phone_masked} <LanguageBadge language={d.preferred_language} /></dd></div>
+                            <div><dt className="muted">Estimated cost</dt><dd>{money(d.estimated_cost_paise)}</dd></div>
+                            <div><dt className="muted">Priority</dt><dd title={number(d.priority_score)}>{compactNumber(d.priority_score)}</dd></div>
+                            <div><dt className="muted">Last contact</dt><dd><Time value={d.last_contacted_at} /></dd></div>
+                            <div><dt className="muted">Flags</dt><dd>{d.flags.length ? d.flags.map(label).join(", ") : "None"}</dd></div>
+                          </dl>
+                        </details>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+            <div className="table-wrap desktop-ledger">
               <table className="data-table receivables-table">
                 <thead>
                   {table.getHeaderGroups().map((group) => (
@@ -498,22 +615,37 @@ export default function ReceivablesPage() {
               </table>
             </div>
             {!query.data.items.length && (
-              <EmptyState
-                title="No matching fee dues"
-                description="Try another search or clear the filters."
-                action={
-                  <Button variant="outline" onClick={reset}>
-                    Clear filters
-                  </Button>
-                }
+              query.data.total > 0 || search || status || action || paused ? (
+                <EmptyState
+                  title="No matching fee dues"
+                  description="Try another search or clear the filters."
+                  action={
+                    <Button variant="outline" onClick={reset}>
+                      Clear filters
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  title="No fee dues yet"
+                  description="Import your fee records to start the collection workflow."
+                  action={
+                    <InteractiveHoverButton
+                      text="Import fee dues"
+                      onClick={() => setOverlay({ kind: "dues" })}
+                    />
+                  }
+                />
+              )
+            )}
+            {query.data.total > 0 && (
+              <Pagination
+                page={page}
+                size={20}
+                total={query.data.total}
+                onPage={setPage}
               />
             )}
-            <Pagination
-              page={page}
-              size={20}
-              total={query.data.total}
-              onPage={setPage}
-            />
           </>
         )}
       </section>

@@ -10,10 +10,7 @@ import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
-  BookOpen,
   Building2,
-  ChevronLeft,
-  ChevronRight,
   ClipboardCheck,
   FileText,
   LayoutDashboard,
@@ -25,18 +22,25 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { APP_NAME, USE_MOCK_API } from "@/lib/config";
+import { APP_NAME, API_CONFIGURATION_ERROR, VOICE_CONSOLE_PATH } from "@/lib/config";
 import { api, clearAccess, demoKey } from "@/lib/api";
 import { keys } from "@/lib/query-keys";
 import { useUI } from "@/stores/ui";
+import type { Organisation } from "@/types/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "./primitives";
+const orgTypeLabels: Record<Organisation["org_type"], string> = {
+  coaching: "Coaching institute",
+  school: "School",
+  sports_academy: "Sports academy",
+  arts_school: "Arts school",
+};
 const nav = [
   { href: "/", title: "Overview", icon: LayoutDashboard },
   { href: "/receivables", title: "Receivables", icon: Wallet },
   { href: "/queue", title: "Human review", icon: ClipboardCheck },
-  { href: "/voice-console", title: "Voice console", icon: Mic },
+  { href: VOICE_CONSOLE_PATH, title: "Voice console", icon: Mic },
   { href: "/analytics", title: "Analytics", icon: BarChart3 },
   { href: "/policies", title: "Policies", icon: Settings2 },
   { href: "/audit", title: "Audit log", icon: FileText },
@@ -45,13 +49,13 @@ const subscribe = () => () => {};
 export function AccessGate({ children }: { children: ReactNode }) {
   const key = useSyncExternalStore(subscribe, demoKey, () => undefined);
   useEffect(() => {
-    if (key === "")
+    if (key === "" || API_CONFIGURATION_ERROR)
       window.location.replace(
         "/access?next=" +
           encodeURIComponent(location.pathname + location.search),
       );
   }, [key]);
-  return key ? (
+  return key && !API_CONFIGURATION_ERROR ? (
     children
   ) : (
     <div className="min-h-screen grid place-items-center">
@@ -76,17 +80,20 @@ function ShellContent({ children }: { children: ReactNode }) {
   const org = useQuery({
     queryKey: keys.org,
     queryFn: () => api.org(),
-    refetchInterval: 5000,
+    staleTime: 30000,
+    refetchInterval: 30000,
   });
   const claims = useQuery({
     queryKey: keys.claims(),
     queryFn: () => api.claims(),
     refetchInterval: 5000,
+    enabled: org.isSuccess,
   });
   const escalations = useQuery({
     queryKey: keys.escalations(),
     queryFn: () => api.escalations(),
     refetchInterval: 5000,
+    enabled: org.isSuccess,
   });
   const pendingReviews =
     claims.data && escalations.data
@@ -95,6 +102,7 @@ function ShellContent({ children }: { children: ReactNode }) {
   const active = nav.find((n) => n.href === pathname);
   return (
     <div className={"shell" + (collapsed ? " collapsed" : "")}>
+      <a href="#main-content" className="skip-link">Skip to content</a>
       {mobile && (
         <button
           className="mobile-scrim"
@@ -106,7 +114,7 @@ function ShellContent({ children }: { children: ReactNode }) {
         <div className="flex items-center justify-between px-2">
           <Link href="/" className="wordmark" aria-label={APP_NAME}>
             {collapsed ? "C" : APP_NAME.toLowerCase()}
-            <span className="text-emerald-600">.</span>
+            <span className="text-primary">.</span>
           </Link>
           <button
             aria-label="Close menu"
@@ -121,13 +129,11 @@ function ShellContent({ children }: { children: ReactNode }) {
             <Building2 size={18} />
           </div>
           <div className="workspace-text min-w-0">
-            <p className="font-semibold text-xs truncate">
+            <p className="font-semibold text-xs leading-snug">
               {org.data?.name.split(",")[0] || "Organisation"}
             </p>
             <p className="muted text-[11px] mt-0.5">
-              {org.data?.org_type === "coaching"
-                ? "Coaching institute"
-                : "Workspace"}
+              {org.data ? orgTypeLabels[org.data.org_type] || "Workspace" : "Workspace"}
             </p>
           </div>
         </div>
@@ -140,7 +146,7 @@ function ShellContent({ children }: { children: ReactNode }) {
               )}
               <Link
                 href={n.href}
-                prefetch={n.href !== "/voice-console"}
+                prefetch={n.href !== VOICE_CONSOLE_PATH}
                 title={n.title}
                 aria-label={
                   n.href === "/queue" && pendingReviews !== null
@@ -168,10 +174,6 @@ function ShellContent({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="mt-auto border-t pt-4">
-          <div className="nav-link">
-            <BookOpen />
-            <span className="nav-text text-xs">Synthetic demo workspace</span>
-          </div>
           <button
             className="nav-link w-full"
             onClick={clearAccess}
@@ -179,14 +181,6 @@ function ShellContent({ children }: { children: ReactNode }) {
           >
             <LogOut />
             <span className="nav-text">Sign out</span>
-          </button>
-          <button
-            className="nav-link desktop-toggle w-full"
-            onClick={toggle}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? <ChevronRight /> : <ChevronLeft />}
-            <span className="nav-text">Collapse sidebar</span>
           </button>
         </div>
       </aside>
@@ -211,14 +205,7 @@ function ShellContent({ children }: { children: ReactNode }) {
             >
               <PanelLeft />
             </Button>
-            <span className="text-muted-foreground hidden sm:inline">
-              Workspace
-            </span>
-            <ChevronRight
-              size={14}
-              className="text-muted-foreground hidden sm:block"
-            />
-            <strong className="text-[13px] truncate">
+            <strong className="text-sm truncate">
               {active?.title || "Dashboard"}
             </strong>
           </div>
@@ -226,20 +213,18 @@ function ShellContent({ children }: { children: ReactNode }) {
             <span className="text-[12px] text-muted-foreground hidden md:block">
               {org.data?.name}
             </span>
-            <Badge className={USE_MOCK_API ? "badge-amber" : "badge-green"}>
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
-              {USE_MOCK_API ? "Demo data" : "API mode"}
-            </Badge>
             {org.data?.demo_override_active && (
               <Badge className="badge-rose">Override active</Badge>
             )}
           </div>
         </header>
-        <main className="main-content">
-          {org.isError ? (
+        <main className="main-content" id="main-content" tabIndex={-1}>
+          {org.isPending ? (
+            <LoadingState />
+          ) : org.isError ? (
             <ErrorState error={org.error} retry={() => org.refetch()} />
           ) : (
-            children
+            <div className="page-surface" key={pathname}>{children}</div>
           )}
         </main>
       </div>
