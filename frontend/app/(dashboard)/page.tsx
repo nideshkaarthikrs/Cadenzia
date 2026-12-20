@@ -94,7 +94,6 @@ export default function OverviewPage() {
   const escalations = useQuery({
     queryKey: keys.escalations(),
     queryFn: () => api.escalations(),
-    refetchInterval: 5000,
   });
   const trend = useQuery({
     queryKey: keys.trend,
@@ -183,8 +182,11 @@ export default function OverviewPage() {
           retry={() => escalations.refetch()}
           icon={<AlertTriangle size={16} />}
           description={
-            <Link className="text-primary hover:underline" href="/queue">
-              View resolution queue
+            <Link
+              className="text-primary hover:underline"
+              href="/queue?tab=escalations"
+            >
+              Review escalations
             </Link>
           }
         />

@@ -35,7 +35,7 @@ import { ErrorState, LoadingState } from "./primitives";
 const nav = [
   { href: "/", title: "Overview", icon: LayoutDashboard },
   { href: "/receivables", title: "Receivables", icon: Wallet },
-  { href: "/queue", title: "Resolution queue", icon: ClipboardCheck },
+  { href: "/queue", title: "Human review", icon: ClipboardCheck },
   { href: "/voice-console", title: "Voice console", icon: Mic },
   { href: "/analytics", title: "Analytics", icon: BarChart3 },
   { href: "/policies", title: "Policies", icon: Settings2 },
@@ -78,6 +78,20 @@ function ShellContent({ children }: { children: ReactNode }) {
     queryFn: () => api.org(),
     refetchInterval: 5000,
   });
+  const claims = useQuery({
+    queryKey: keys.claims(),
+    queryFn: () => api.claims(),
+    refetchInterval: 5000,
+  });
+  const escalations = useQuery({
+    queryKey: keys.escalations(),
+    queryFn: () => api.escalations(),
+    refetchInterval: 5000,
+  });
+  const pendingReviews =
+    claims.data && escalations.data
+      ? claims.data.total + escalations.data.total
+      : null;
   const active = nav.find((n) => n.href === pathname);
   return (
     <div className={"shell" + (collapsed ? " collapsed" : "")}>
@@ -128,12 +142,27 @@ function ShellContent({ children }: { children: ReactNode }) {
                 href={n.href}
                 prefetch={n.href !== "/voice-console"}
                 title={n.title}
+                aria-label={
+                  n.href === "/queue" && pendingReviews !== null
+                    ? n.title + ", " + pendingReviews + " pending items"
+                    : undefined
+                }
                 aria-current={pathname === n.href ? "page" : undefined}
                 className={"nav-link" + (pathname === n.href ? " active" : "")}
                 onClick={() => setMobile(false)}
               >
                 <n.icon />
-                <span className="nav-text">{n.title}</span>
+                <span className="nav-text flex-1">{n.title}</span>
+                {n.href === "/queue" && pendingReviews !== null && (
+                  <Badge
+                    aria-hidden="true"
+                    className={
+                      "nav-text " + (pendingReviews > 0 ? "badge-amber" : "")
+                    }
+                  >
+                    {pendingReviews > 99 ? "99+" : pendingReviews}
+                  </Badge>
+                )}
               </Link>
             </div>
           ))}

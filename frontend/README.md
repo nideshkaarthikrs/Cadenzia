@@ -36,7 +36,7 @@ The demo access key is entered on `/access` and stored only in session storage. 
 
 ## Frontend preview workflows
 
-Overview tracks outstanding fees, verified collections, pending claims and open escalations. Analytics contains routing efficiency, automation metrics and benchmark comparisons. Both views update their operational metrics every five seconds. Run the router from Receivables, review a due, log a payment claim, generate and simulate a payment link, review pending claims and resolve escalations. For an exact claim, select Arjun Kumar, enter ₹8,000, use the UPI reference `UPI412345678901` and yesterday's date. Import previews use the columns displayed in each import dialog. Clear the browser's `cadenzia-mock-v1` local storage entry to reset the synthetic preview.
+Overview tracks outstanding fees, verified collections, pending claims and open escalations. Analytics contains routing efficiency, automation metrics and benchmark comparisons. Both views update their operational metrics every five seconds. Human review at `/queue` brings pending payment claims and critical escalations together, with the escalation list available at `/queue?tab=escalations`. Run the router from Receivables, review a due, log a payment claim, generate and simulate a payment link, review pending claims and resolve escalations. For an exact claim, select Arjun Kumar, enter ₹8,000, use the UPI reference `UPI412345678901` and yesterday's date. Import previews use the columns displayed in each import dialog. Clear the browser's `cadenzia-mock-v1` local storage entry to reset the synthetic preview.
 
 ## Verification
 

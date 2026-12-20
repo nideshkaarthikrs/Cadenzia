@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   CheckCircle2,
@@ -44,7 +45,7 @@ function ConfirmDialog({
   close: () => void;
 }) {
   const [notes, setNotes] = useState("");
-  const [resume, setResume] = useState(true);
+  const [resume, setResume] = useState(false);
   const action = useAction(
     async () => {
       if (confirm.kind === "resolve")
@@ -83,6 +84,21 @@ function ConfirmDialog({
                 : "Record the resolution and choose whether collection can resume."}
           </DialogDescription>
         </DialogHeader>
+        {confirm.kind === "resolve" && (
+          <div className="rounded-lg border bg-muted p-4 mb-4 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="badge-rose">
+                {label(confirm.escalation.reason_code)}
+              </Badge>
+              <Badge>
+                {label(String(confirm.escalation.priority))} priority
+              </Badge>
+            </div>
+            <p className="font-semibold">{confirm.escalation.learner_name}</p>
+            <p className="text-xs muted">{confirm.escalation.guardian_name}</p>
+            <p className="text-sm">{confirm.escalation.summary}</p>
+          </div>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -99,14 +115,19 @@ function ConfirmDialog({
             />
           </label>
           {confirm.kind === "resolve" && (
-            <label className="flex items-center gap-2 mt-4">
-              <input
-                type="checkbox"
-                checked={resume}
-                onChange={(e) => setResume(e.target.checked)}
-              />
-              Resume reminders
-            </label>
+            <div className="mt-4 rounded-lg border p-3">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={resume}
+                  onChange={(e) => setResume(e.target.checked)}
+                />
+                Resume reminders
+              </label>
+              <p className="text-xs muted mt-2">
+                Enable only after confirming that collection can safely resume.
+              </p>
+            </div>
           )}
           {action.isError && (
             <p className="text-destructive mt-2" role="alert">
@@ -259,8 +280,75 @@ function ClaimDetail({
     </section>
   );
 }
+
+function EscalationActions({
+  escalation,
+  view,
+  review,
+}: {
+  escalation: Escalation;
+  view: () => void;
+  review: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" variant="outline" onClick={view}>
+        View due
+      </Button>
+      {escalation.call_id && (
+        <Button asChild size="sm" variant="outline">
+          <Link
+            prefetch={false}
+            href={
+              "/voice-console?due_id=" +
+              escalation.due_id +
+              "&call_id=" +
+              escalation.call_id
+            }
+          >
+            Call history
+          </Link>
+        </Button>
+      )}
+      <Button size="sm" onClick={review}>
+        Review case
+      </Button>
+    </div>
+  );
+}
+
+function EscalationPriority({
+  priority,
+}: {
+  priority: Escalation["priority"];
+}) {
+  return (
+    <Badge
+      className={String(priority) === "high" ? "badge-rose" : "badge-amber"}
+    >
+      {label(String(priority))}
+    </Badge>
+  );
+}
+
 export default function QueuePage() {
-  const [tab, setTab] = useState<"claims" | "escalations">("claims");
+  return (
+    <>
+      <PageHeader
+        title="Human review"
+        description="Verify uncertain payments and resolve critical cases that need a human decision."
+      />
+      <Suspense fallback={<LoadingState />}>
+        <ReviewQueue />
+      </Suspense>
+    </>
+  );
+}
+
+function ReviewQueue() {
+  const searchParams = useSearchParams();
+  const tab =
+    searchParams.get("tab") === "escalations" ? "escalations" : "claims";
   const [claimPage, setClaimPage] = useState(1);
   const [escalationPage, setEscalationPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
@@ -269,41 +357,35 @@ export default function QueuePage() {
   const claims = useQuery({
     queryKey: keys.claims(claimPage),
     queryFn: () => api.claims(claimPage),
-    refetchInterval: 5000,
+    refetchInterval: claimPage > 1 ? 5000 : false,
   });
   const escalations = useQuery({
     queryKey: keys.escalations(escalationPage),
     queryFn: () => api.escalations(escalationPage),
-    refetchInterval: 5000,
+    refetchInterval: escalationPage > 1 ? 5000 : false,
   });
   const items = claims.data?.items || [];
   const claim = items.find((c) => c.id === selected) || items[0];
   return (
     <>
-      <PageHeader
-        title="Resolution queue"
-        description="Review uncertain payment claims and cases that need human judgement."
-      />
-      <div className="tabs" role="tablist" aria-label="Review queues">
-        <button
-          role="tab"
-          aria-selected={tab === "claims"}
+      <nav className="tabs" aria-label="Human review categories">
+        <Link
+          href="/queue"
+          aria-current={tab === "claims" ? "page" : undefined}
           className={"tab " + (tab === "claims" ? "active" : "")}
-          onClick={() => setTab("claims")}
         >
           <FileCheck2 size={16} />
           Claim reviews <Badge>{claims.data?.total ?? "…"}</Badge>
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === "escalations"}
+        </Link>
+        <Link
+          href="/queue?tab=escalations"
+          aria-current={tab === "escalations" ? "page" : undefined}
           className={"tab " + (tab === "escalations" ? "active" : "")}
-          onClick={() => setTab("escalations")}
         >
           <AlertTriangle size={16} />
-          Escalations <Badge>{escalations.data?.total ?? "…"}</Badge>
-        </button>
-      </div>
+          Critical escalations <Badge>{escalations.data?.total ?? "…"}</Badge>
+        </Link>
+      </nav>
       {tab === "claims" ? (
         claims.isPending ? (
           <LoadingState />
@@ -386,95 +468,96 @@ export default function QueuePage() {
         <section className="panel">
           <div className="panel-head">
             <div>
-              <h2>Open escalations</h2>
-              <p>Cases requiring staff resolution.</p>
+              <h2>Critical escalations</h2>
+              <p>Review the case and supporting records before resolving it.</p>
             </div>
           </div>
           {escalations.data.items.length ? (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    {[
-                      "Learner / guardian",
-                      "Reason",
-                      "Priority",
-                      "Summary",
-                      "Created",
-                      "Actions",
-                    ].map((h) => (
-                      <th key={h}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {escalations.data.items.map((e) => (
-                    <tr key={e.id}>
-                      <td>
-                        <strong>{e.learner_name}</strong>
-                        <p className="muted mt-1">{e.guardian_name}</p>
-                      </td>
-                      <td>
-                        <Badge className="badge-rose">
-                          {label(e.reason_code)}
-                        </Badge>
-                      </td>
-                      <td>
-                        <Badge
-                          className={
-                            String(e.priority) === "high"
-                              ? "badge-rose"
-                              : "badge-amber"
-                          }
-                        >
-                          {label(String(e.priority))}
-                        </Badge>
-                      </td>
-                      <td className="min-w-[210px] max-w-[330px]">
-                        {e.summary}
-                      </td>
-                      <td>
+            <>
+              <ul
+                className="divide-y sm:hidden"
+                aria-label="Critical escalations"
+              >
+                {escalations.data.items.map((e) => (
+                  <li key={e.id} className="p-4 space-y-3">
+                    <div className="flex justify-between items-start gap-3">
+                      <div>
+                        <p className="font-semibold">{e.learner_name}</p>
+                        <p className="muted text-xs mt-1">{e.guardian_name}</p>
+                      </div>
+                      <EscalationPriority priority={e.priority} />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge className="badge-rose">
+                        {label(e.reason_code)}
+                      </Badge>
+                      <span className="muted text-xs">
                         <Time value={e.created_at} />
-                      </td>
-                      <td>
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setDue(e.due_id)}
-                          >
-                            View due
-                          </Button>
-                          {e.call_id && (
-                            <Button asChild size="sm" variant="outline">
-                              <Link
-                                prefetch={false}
-                                href={
-                                  "/voice-console?due_id=" +
-                                  e.due_id +
-                                  "&call_id=" +
-                                  e.call_id
-                                }
-                              >
-                                Call history
-                              </Link>
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            onClick={() =>
+                      </span>
+                    </div>
+                    <p className="text-sm leading-relaxed">{e.summary}</p>
+                    <EscalationActions
+                      escalation={e}
+                      view={() => setDue(e.due_id)}
+                      review={() =>
+                        setConfirm({ kind: "resolve", escalation: e })
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+              <div className="table-wrap hidden sm:block">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      {[
+                        "Learner / guardian",
+                        "Reason",
+                        "Priority",
+                        "Summary",
+                        "Created",
+                        "Actions",
+                      ].map((h) => (
+                        <th key={h}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {escalations.data.items.map((e) => (
+                      <tr key={e.id}>
+                        <td>
+                          <strong>{e.learner_name}</strong>
+                          <p className="muted mt-1">{e.guardian_name}</p>
+                        </td>
+                        <td>
+                          <Badge className="badge-rose">
+                            {label(e.reason_code)}
+                          </Badge>
+                        </td>
+                        <td>
+                          <EscalationPriority priority={e.priority} />
+                        </td>
+                        <td className="min-w-[210px] max-w-[330px]">
+                          {e.summary}
+                        </td>
+                        <td>
+                          <Time value={e.created_at} />
+                        </td>
+                        <td>
+                          <EscalationActions
+                            escalation={e}
+                            view={() => setDue(e.due_id)}
+                            review={() =>
                               setConfirm({ kind: "resolve", escalation: e })
                             }
-                          >
-                            Resolve
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
             <EmptyState title="All escalations resolved" />
           )}
