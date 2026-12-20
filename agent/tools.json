@@ -1,0 +1,437 @@
+[
+  {
+    "type": "webhook",
+    "name": "verify_guardian_identity",
+    "description": "Verify that the person on the call is the student's parent/guardian. Call it after the guardian gives the student's full name and either the date of birth or the last four digits of the registered phone number. Maximum 2 attempts; the result says attempts_left. Do not reveal any account detail before verified is true.",
+    "response_timeout_secs": 5,
+    "execution_mode": "immediate",
+    "pre_tool_speech": "auto",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "{BACKEND_URL}/api/v1/voice/tools/verify_guardian_identity",
+      "method": "POST",
+      "request_headers": {
+        "X-Tool-Secret": {
+          "secret_id": "{VOICE_TOOL_SECRET_ID}"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "dynamic_variable": "call_id"
+          },
+          "due_id": {
+            "type": "string",
+            "dynamic_variable": "due_id"
+          },
+          "learner_name": {
+            "type": "string",
+            "description": "Student's full name exactly as the guardian said it."
+          },
+          "dob_or_phone_last4": {
+            "type": "string",
+            "description": "Either the student's date of birth as YYYY-MM-DD (example 2009-04-12) or exactly four digits, the last four of the guardian's registered phone number (example 4821)."
+          }
+        },
+        "required": [
+          "call_id",
+          "due_id",
+          "learner_name",
+          "dob_or_phone_last4"
+        ]
+      }
+    }
+  },
+  {
+    "type": "webhook",
+    "name": "get_account_context",
+    "description": "Fetch the verified account summary: student, programme, pending dues (amount, paid so far, due date), flags and the policy summary. Call right after identity is verified and before stating any amount. All amounts come back in paise.",
+    "response_timeout_secs": 5,
+    "execution_mode": "immediate",
+    "pre_tool_speech": "auto",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "{BACKEND_URL}/api/v1/voice/tools/get_account_context",
+      "method": "POST",
+      "request_headers": {
+        "X-Tool-Secret": {
+          "secret_id": "{VOICE_TOOL_SECRET_ID}"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "dynamic_variable": "call_id"
+          },
+          "due_id": {
+            "type": "string",
+            "dynamic_variable": "due_id"
+          }
+        },
+        "required": [
+          "call_id",
+          "due_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "webhook",
+    "name": "verify_payment_claim",
+    "description": "Record and check the guardian's claim that they already paid. Collect amount, payment date and method first, read them back, then call. The backend matches it against bank records; never decide yourself whether it is true. Speak according to say_category.",
+    "response_timeout_secs": 5,
+    "execution_mode": "immediate",
+    "pre_tool_speech": "auto",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "{BACKEND_URL}/api/v1/voice/tools/verify_payment_claim",
+      "method": "POST",
+      "request_headers": {
+        "X-Tool-Secret": {
+          "secret_id": "{VOICE_TOOL_SECRET_ID}"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "dynamic_variable": "call_id"
+          },
+          "due_id": {
+            "type": "string",
+            "dynamic_variable": "due_id"
+          },
+          "claimed_amount_paise": {
+            "type": "integer",
+            "description": "Amount the guardian says they paid. Amount in integer paise (1 rupee = 100 paise). Example: ₹8,000 = 800000."
+          },
+          "reference_hint": {
+            "type": "string",
+            "description": "Optional. Transaction/UPI/reference number or any part of it, exactly as the guardian said it. Omit if they do not have one."
+          },
+          "payment_date": {
+            "type": "string",
+            "description": "Date the guardian says they paid, as YYYY-MM-DD. Convert words like 'yesterday' using today's date."
+          },
+          "method": {
+            "type": "string",
+            "description": "How they paid.",
+            "enum": [
+              "upi",
+              "card",
+              "netbanking",
+              "cash",
+              "cheque",
+              "bank_transfer",
+              "other"
+            ]
+          }
+        },
+        "required": [
+          "call_id",
+          "due_id",
+          "claimed_amount_paise",
+          "payment_date",
+          "method"
+        ]
+      }
+    }
+  },
+  {
+    "type": "webhook",
+    "name": "evaluate_policy_action",
+    "description": "ALWAYS call this before discussing or offering any instalment, extra time (deferral), discount, late-fee waiver, refund, cancellation or scholarship change. It returns what is allowed; offer only the approved_terms it returns. If it says requires_human_escalation or hold_triggered, follow say_category and escalate.",
+    "response_timeout_secs": 5,
+    "execution_mode": "immediate",
+    "pre_tool_speech": "auto",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "{BACKEND_URL}/api/v1/voice/tools/evaluate_policy_action",
+      "method": "POST",
+      "request_headers": {
+        "X-Tool-Secret": {
+          "secret_id": "{VOICE_TOOL_SECRET_ID}"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "dynamic_variable": "call_id"
+          },
+          "due_id": {
+            "type": "string",
+            "dynamic_variable": "due_id"
+          },
+          "requested_action": {
+            "type": "string",
+            "description": "What the guardian is asking for.",
+            "enum": [
+              "instalment",
+              "deferral",
+              "discount",
+              "late_fee_waiver",
+              "refund",
+              "cancellation",
+              "scholarship_change"
+            ]
+          },
+          "requested_days": {
+            "type": "integer",
+            "description": "Optional. For a deferral, how many extra days the guardian asks for."
+          },
+          "requested_instalments": {
+            "type": "integer",
+            "description": "Optional. For an instalment plan, how many parts the guardian asks for."
+          },
+          "requested_amount_paise": {
+            "type": "integer",
+            "description": "Optional. For a discount or waiver, the amount asked. Amount in integer paise (1 rupee = 100 paise). Example: ₹8,000 = 800000."
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional. One short sentence in English on the guardian's reason or exact request."
+          }
+        },
+        "required": [
+          "call_id",
+          "due_id",
+          "requested_action"
+        ]
+      }
+    }
+  },
+  {
+    "type": "webhook",
+    "name": "accept_policy_option",
+    "description": "Call only after the guardian clearly agrees to a specific option returned by evaluate_policy_action in this call, and after you have read out every part's amount and date. Creates the promise-to-pay schedule.",
+    "response_timeout_secs": 5,
+    "execution_mode": "immediate",
+    "pre_tool_speech": "auto",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "{BACKEND_URL}/api/v1/voice/tools/accept_policy_option",
+      "method": "POST",
+      "request_headers": {
+        "X-Tool-Secret": {
+          "secret_id": "{VOICE_TOOL_SECRET_ID}"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "dynamic_variable": "call_id"
+          },
+          "due_id": {
+            "type": "string",
+            "dynamic_variable": "due_id"
+          },
+          "option_id": {
+            "type": "string",
+            "description": "The option_id exactly as returned in approved_terms by evaluate_policy_action in this call. Never invent one."
+          }
+        },
+        "required": [
+          "call_id",
+          "due_id",
+          "option_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "webhook",
+    "name": "record_promise_to_pay",
+    "description": "Record a guardian's promise to pay a single amount by a single date, only after reading the amount and date back and the guardian confirms. If the result is PTP_INVALID, offer the allowed range from the result instead.",
+    "response_timeout_secs": 5,
+    "execution_mode": "immediate",
+    "pre_tool_speech": "auto",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "{BACKEND_URL}/api/v1/voice/tools/record_promise_to_pay",
+      "method": "POST",
+      "request_headers": {
+        "X-Tool-Secret": {
+          "secret_id": "{VOICE_TOOL_SECRET_ID}"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "dynamic_variable": "call_id"
+          },
+          "due_id": {
+            "type": "string",
+            "dynamic_variable": "due_id"
+          },
+          "promised_amount_paise": {
+            "type": "integer",
+            "description": "Amount the guardian promises to pay. Amount in integer paise (1 rupee = 100 paise). Example: ₹8,000 = 800000."
+          },
+          "promised_date": {
+            "type": "string",
+            "description": "Date the guardian promises to pay by, as YYYY-MM-DD."
+          }
+        },
+        "required": [
+          "call_id",
+          "due_id",
+          "promised_amount_paise",
+          "promised_date"
+        ]
+      }
+    }
+  },
+  {
+    "type": "webhook",
+    "name": "create_payment_link",
+    "description": "Send a payment link to the guardian's registered phone number when they want to pay now. Never marks anything as paid. Never ask the guardian for OTPs, PINs, card numbers or passwords.",
+    "response_timeout_secs": 5,
+    "execution_mode": "immediate",
+    "pre_tool_speech": "auto",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "{BACKEND_URL}/api/v1/voice/tools/create_payment_link",
+      "method": "POST",
+      "request_headers": {
+        "X-Tool-Secret": {
+          "secret_id": "{VOICE_TOOL_SECRET_ID}"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "dynamic_variable": "call_id"
+          },
+          "due_id": {
+            "type": "string",
+            "dynamic_variable": "due_id"
+          },
+          "amount_paise": {
+            "type": "integer",
+            "description": "Amount the link should collect. Amount in integer paise (1 rupee = 100 paise). Example: ₹8,000 = 800000."
+          }
+        },
+        "required": [
+          "call_id",
+          "due_id",
+          "amount_paise"
+        ]
+      }
+    }
+  },
+  {
+    "type": "webhook",
+    "name": "create_escalation",
+    "description": "Hand the case to the office team and pause reminders. Use for complaints, refunds, cancellations, scholarship changes, disputes, hardship/illness/bereavement/distress, anger, a policy request that was denied, or when the guardian asks for a person.",
+    "response_timeout_secs": 5,
+    "execution_mode": "immediate",
+    "pre_tool_speech": "auto",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "{BACKEND_URL}/api/v1/voice/tools/create_escalation",
+      "method": "POST",
+      "request_headers": {
+        "X-Tool-Secret": {
+          "secret_id": "{VOICE_TOOL_SECRET_ID}"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "dynamic_variable": "call_id"
+          },
+          "due_id": {
+            "type": "string",
+            "dynamic_variable": "due_id"
+          },
+          "reason_code": {
+            "type": "string",
+            "description": "Why this is being escalated.",
+            "enum": [
+              "refund",
+              "dispute",
+              "complaint_hold",
+              "hardship",
+              "policy_exception",
+              "human_requested"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "description": "One or two factual sentences in English for the office staff: what the guardian said or asked. No judgement, no accusations."
+          }
+        },
+        "required": [
+          "call_id",
+          "due_id",
+          "reason_code",
+          "summary"
+        ]
+      }
+    }
+  },
+  {
+    "type": "webhook",
+    "name": "record_disposition",
+    "description": "Record the outcome when the call cannot continue normally: wrong number, the guardian asks not to be called again (permanent), or asks to be called back later. Works even if identity is not verified.",
+    "response_timeout_secs": 5,
+    "execution_mode": "immediate",
+    "pre_tool_speech": "auto",
+    "interruption_mode": "disable_during_tool",
+    "api_schema": {
+      "url": "{BACKEND_URL}/api/v1/voice/tools/record_disposition",
+      "method": "POST",
+      "request_headers": {
+        "X-Tool-Secret": {
+          "secret_id": "{VOICE_TOOL_SECRET_ID}"
+        }
+      },
+      "request_body_schema": {
+        "type": "object",
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "dynamic_variable": "call_id"
+          },
+          "due_id": {
+            "type": "string",
+            "dynamic_variable": "due_id"
+          },
+          "disposition": {
+            "type": "string",
+            "description": "Call outcome.",
+            "enum": [
+              "wrong_number",
+              "opt_out",
+              "call_back_later"
+            ]
+          },
+          "callback_at": {
+            "type": "string",
+            "description": "Optional. Only for call_back_later: requested callback time as ISO 8601 date-time, e.g. 2026-12-21T17:00:00+05:30."
+          }
+        },
+        "required": [
+          "call_id",
+          "due_id",
+          "disposition"
+        ]
+      }
+    }
+  }
+]

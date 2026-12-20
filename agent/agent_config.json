@@ -1,0 +1,81 @@
+{
+  "name": "APP_NAME fee assistant",
+  "conversation_config": {
+    "agent": {
+      "first_message": "Hello, this is an automated AI assistant calling on behalf of {{institute_name}}. This call is recorded for quality and records. I can also speak in Tamil or Hindi if you prefer.",
+      "language": "en",
+      "dynamic_variables": {
+        "dynamic_variable_placeholders": {
+          "call_id": "demo-call-id",
+          "due_id": "demo-due-id",
+          "institute_name": "Apex Learning Academy",
+          "guardian_first_name": "Ramesh",
+          "preferred_language": "en",
+          "grievance_contact": "the school office"
+        }
+      },
+      "prompt": {
+        "prompt": "<<from system_prompt.md>>",
+        "llm": "gemini-2.5-flash",
+        "tool_ids": [],
+        "built_in_tools": {
+          "language_detection": {
+            "type": "system",
+            "name": "language_detection",
+            "description": "",
+            "params": {
+              "system_tool_type": "language_detection"
+            }
+          },
+          "end_call": {
+            "type": "system",
+            "name": "end_call",
+            "description": "",
+            "params": {
+              "system_tool_type": "end_call"
+            }
+          }
+        }
+      }
+    },
+    "tts": {
+      "model_id": "eleven_flash_v2_5",
+      "voice_id": "{VOICE_ID_EN}"
+    },
+    "conversation": {
+      "max_duration_seconds": 180
+    },
+    "language_presets": {
+      "ta": {
+        "overrides": {
+          "agent": {
+            "first_message": "வணக்கம், நான் {{institute_name}} சார்பாக அழைக்கும் ஒரு தானியங்கி AI உதவியாளர். இந்த அழைப்பு தரம் மற்றும் பதிவுகளுக்காகப் பதிவு செய்யப்படுகிறது. நீங்கள் விரும்பினால் ஆங்கிலம் அல்லது இந்தியிலும் பேசலாம்."
+          },
+          "tts": {
+            "voice_id": "{VOICE_ID_TA}"
+          }
+        }
+      },
+      "hi": {
+        "overrides": {
+          "agent": {
+            "first_message": "नमस्ते, मैं {{institute_name}} की ओर से बात कर रहा एक स्वचालित AI सहायक हूँ। यह कॉल गुणवत्ता और रिकॉर्ड के लिए रिकॉर्ड की जा रही है। आप चाहें तो मैं अंग्रेज़ी या तमिल में भी बात कर सकता हूँ।"
+          },
+          "tts": {
+            "voice_id": "{VOICE_ID_HI}"
+          }
+        }
+      }
+    }
+  },
+  "platform_settings": {
+    "auth": {
+      "enable_auth": true,
+      "allowlist": [
+        {
+          "hostname": "localhost:3000"
+        }
+      ]
+    }
+  }
+}
