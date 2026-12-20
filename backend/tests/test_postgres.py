@@ -67,7 +67,10 @@ async def test_demo_flows(monkeypatch):
                 return await send("/voice/tools/" + name, base | body)
 
             await send("/orgs/current/demo-override", {"active": True})
-            verified = await start("DEMO_VERIFIED")
+            monkeypatch.setenv("GRIEVANCE_CONTACT", "+1 202 555 0142")
+            session_data = await send("/voice/sessions", {"due_id": output["fixtures"]["DEMO_VERIFIED"], "mode": "mock"})
+            assert session_data["dynamic_variables"]["grievance_contact"] == "+1 202 555 0142"
+            verified = {"call_id": session_data["call_id"], "due_id": output["fixtures"]["DEMO_VERIFIED"]}
             assert (await tool("get_account_context", verified))["say_category"] == "IDENTITY_FAILED"
             wrong = await tool("verify_guardian_identity", verified, learner_name="Arjun Kumar", dob_or_phone_last4="1234")
             assert wrong["result"] == {"verified": False, "attempts_left": 1}
