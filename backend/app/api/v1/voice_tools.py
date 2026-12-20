@@ -174,6 +174,12 @@ async def execute(name, ctx, due, call, args):
 
 async def account_flags(ctx, due):
     records = await routing.learner_records(ctx, due)
+    promises = await routing.related(ctx, m.promises, due["id"])
+    pending = await claims.pending_claims(ctx, due["id"])
+    return flags_for(records, promises, pending)
+
+
+def flags_for(records, promises, pending):
     flags = []
     if any(r["record_type"] == "scholarship" for r in records):
         flags.append("scholarship")
@@ -181,9 +187,9 @@ async def account_flags(ctx, due):
         flags.append("open_complaint")
     if any(r["record_type"] == "refund_request" and r["status"] in ("open", "pending") for r in records):
         flags.append("refund_pending")
-    if any(r["status"] == "active" for r in await routing.related(ctx, m.promises, due["id"])):
+    if any(r["status"] == "active" for r in promises):
         flags.append("ptp_active")
-    if await claims.pending_claims(ctx, due["id"]):
+    if pending:
         flags.append("claim_pending")
     return flags
 

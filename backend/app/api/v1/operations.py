@@ -14,9 +14,9 @@ from starlette.datastructures import UploadFile
 from app import models as m, schemas as s
 from app.api.v1.analytics import org_rows
 from app.api.v1.dashboard import Auth, Page, PageSize
-from app.core import ApiError, add, get, local_now, one, pagination, rows
-from app.services import routing
+from app.core import ApiError, add, local_now, one, pagination, rows
 from app.services.csv_io import import_csv, spreadsheet_text
+from app.services.routing_snapshot import load_snapshot
 
 router = APIRouter(tags=["operations"])
 CSV_UPLOAD = {"requestBody": {"required": True, "content": {"multipart/form-data": {
@@ -135,9 +135,10 @@ async def run_benchmark(ctx: Auth):
     policy = await ctx.policy()
     costs = policy["channel_costs_paise"]
     today = local_now(ctx.org).date()
-    for due in sorted(await org_rows(ctx, m.dues), key=lambda item: item["id"]):
-        if due["status"] == "written_off":
-            continue
+    dues = sorted((item for item in await org_rows(ctx, m.dues) if item["status"] != "written_off"),
+                  key=lambda item: item["id"])
+    snapshot = await load_snapshot(ctx, dues) if dues else None
+    for due in dues:
         rng = random.Random(due["id"].int)
         response = rng.random()
         days = (today - due["due_date"]).days
@@ -147,10 +148,7 @@ async def run_benchmark(ctx: Auth):
             fixed["reminders_to_already_paid"] += attempts
         elif attempts:
             fixed["verified_resolutions"] += int(response < (0.35 if attempts == 1 else 0.55))
-        guardian = await get(ctx.db, m.guardians, ctx.org_id, due["guardian_id"])
-        learner = await get(ctx.db, m.learners, ctx.org_id, due["learner_id"])
-        program = await get(ctx.db, m.programs, ctx.org_id, learner["program_id"])
-        decision = await routing.recommend(ctx, due, guardian, program)
+        decision = snapshot.recommendation(due)
         action = decision["recommended_action"]
         routed["total_cost_paise"] += decision["estimated_cost_paise"]
         routed["human_tasks"] += int(action == "HUMAN_ESCALATION")

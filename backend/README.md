@@ -20,7 +20,7 @@ py -3.13 -m venv .venv
 
 Set `DEMO_ACCESS_KEY` and `VOICE_TOOL_SECRET` to separate private values in the root `.env` before starting Uvicorn. If using an existing PostgreSQL installation, create a dedicated database and point `DATABASE_URL` at it instead of starting Compose. Use a `postgresql+asyncpg://` URL.
 
-Open `http://localhost:8000/docs` for the API or check `http://localhost:8000/api/v1/health` for PostgreSQL readiness. The seed prints the demo IDs and saves them in `backend/seed_output.json`. Use those IDs and the demo key in `X-Org-Id`, `X-User-Id`, and `X-Demo-Key`. The frontend owner can use the same IDs for their environment configuration. The seed preserves existing records. For a clean rehearsal, point `DATABASE_URL` to a fresh demo database, run migrations, and seed again.
+Open `http://localhost:8000/docs` for the API or check `http://localhost:8000/api/v1/health` for PostgreSQL readiness. The seed prints the demo IDs and saves them in `backend/seed_output.json`. Use those IDs and the demo key in `X-Org-Id`, `X-User-Id`, and `X-Demo-Key`. The frontend owner can use the same IDs for their environment configuration. To start a fresh rehearsal on the same database, run `python scripts/seed_demo.py --run recording-1` from `backend/`, using a new name each time. This creates a separate synthetic organisation and saves its IDs in `seed_output.recording-1.json`. Use the new IDs in the frontend configuration or direct API requests. The previous organisation and payment history remain available.
 
 ## Demo and tests
 

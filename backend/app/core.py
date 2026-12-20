@@ -107,7 +107,10 @@ async def dashboard_context(
         raise ApiError(401, "INVALID_DEMO_KEY", "Invalid demo key")
     await get(db, m.users, org_id, user_id)
     await enforce_rate_limit(db, f"dashboard:{user_id}", 180)
-    return Context(db, await organization(db, org_id), user_id)
+    org = await organization(db, org_id)
+    # Release the shared rate-limit row before a dashboard operation starts.
+    await db.commit()
+    return Context(db, org, user_id)
 
 
 def pagination(items, page, page_size, sort, order, fields):

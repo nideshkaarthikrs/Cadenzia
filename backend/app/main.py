@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 from fastapi import FastAPI, Request
@@ -5,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError, TimeoutError as PoolTimeout
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 
@@ -92,18 +93,24 @@ async def http_error(request: Request, exc: HTTPException):
 
 @app.exception_handler(SQLAlchemyError)
 async def database_error(request: Request, exc: SQLAlchemyError):
-    log.error("Database request failed (%s)", type(exc).__name__)
-    return JSONResponse(status_code=500, content={
-        "error": {"code": "DATABASE_ERROR", "message": "The database operation could not be completed", "details": {}},
+    original = exc.orig if isinstance(exc, DBAPIError) else None
+    state = getattr(original, "sqlstate", None) or ""
+    temporary = (isinstance(exc, PoolTimeout) or (isinstance(exc, DBAPIError) and exc.connection_invalidated)
+                 or state.startswith(("08", "53")) or state in {"40001", "40P01", "57P01"})
+    log.error("Database request failed (%s, SQLSTATE %s)", type(exc).__name__, state or "unknown")
+    return JSONResponse(status_code=503 if temporary else 500, content={
+        "error": {"code": "DATABASE_UNAVAILABLE" if temporary else "DATABASE_ERROR",
+                  "message": "The database operation could not be completed", "details": {}},
     })
 
 
 @app.get("/api/v1/health")
 async def health():
     try:
-        async with engine().connect() as connection:
-            await connection.execute(select(m.orgs.c.id).limit(1))
-            await connection.execute(select(m.rate_limits.c.scope).limit(1))
+        async with asyncio.timeout(4):
+            async with engine().connect() as connection:
+                await connection.execute(select(select(m.orgs.c.id).limit(1).exists(),
+                                                select(m.rate_limits.c.scope).limit(1).exists()))
     except (SQLAlchemyError, OSError, TimeoutError):
         return JSONResponse(status_code=503, content={"ok": False, "db": False})
     return {"ok": True, "db": True}
