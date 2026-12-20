@@ -1,0 +1,1 @@
+"""Cadenzia backend application."""
