@@ -1,0 +1,15 @@
+{
+  "secret_id": "aI5JIYqkjmxGzMi6F9nr",
+  "tool_ids": {
+    "verify_guardian_identity": "tool_5801ma9bhvcjetq910y664b3qjtk",
+    "get_account_context": "tool_4001ma9bhvz0ew0v2h9wtcesv5zq",
+    "verify_payment_claim": "tool_2701ma9bhwhrfd58658jvv89xdkw",
+    "evaluate_policy_action": "tool_0601ma9bhx7vebc9ybdgkv3mfhwt",
+    "accept_policy_option": "tool_6701ma9bhxv0fw99hv72kaq57k3n",
+    "record_promise_to_pay": "tool_1401ma9bhz1wf27berkemt7gkc1y",
+    "create_payment_link": "tool_0201ma9bj0b8fg5aggvqqa5hfwqg",
+    "create_escalation": "tool_6201ma9bj10he8ssb275mrs7e1ah",
+    "record_disposition": "tool_6601ma9bj1kdf39bmtshxpndc6kg"
+  },
+  "agent_id": "agent_8901ma9bk0kbesk8gkxs9hdxzyw2"
+}
