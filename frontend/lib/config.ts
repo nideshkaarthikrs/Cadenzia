@@ -1,6 +1,6 @@
 export const APP_NAME = "Cadenzia";
 export const VOICE_CONSOLE_ENABLED =
-  process.env.NEXT_PUBLIC_VOICE_CONSOLE_ENABLED === "true";
+  process.env.NEXT_PUBLIC_VOICE_CONSOLE_ENABLED !== "false";
 export const VOICE_CONSOLE_PATH = VOICE_CONSOLE_ENABLED
   ? "/voice-console"
   : "/voice-preview";

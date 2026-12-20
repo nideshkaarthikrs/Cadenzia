@@ -20,9 +20,9 @@ Open http://localhost:3000 after the backend is running and the environment valu
 | `NEXT_PUBLIC_API_BASE_URL` | Backend API root, locally `http://localhost:8000/api/v1`. |
 | `NEXT_PUBLIC_DEMO_ORG_ID` | Organisation UUID supplied by the backend team. |
 | `NEXT_PUBLIC_DEMO_USER_ID` | User UUID supplied by the backend team. |
-| `NEXT_PUBLIC_VOICE_CONSOLE_ENABLED` | Set to `true` once the Voice AI team's console route is merged and connected. Defaults to `false`. |
+| `NEXT_PUBLIC_VOICE_CONSOLE_ENABLED` | Defaults to `true` (`false` switches navigation back to `/voice-preview`). |
 
-The workspace access key is entered on `/access` and stored only in session storage. Set `DEMO_ACCESS_KEY` in the backend environment, never in a public frontend environment variable. The Voice console opens `/voice-preview` for API-backed call queues, account context and recorded call events until the Voice AI team's `/voice-console` route is enabled. Server-provided seeded records, payment simulations and benchmark simulations retain their labels.
+The workspace access key is entered on `/access` and stored only in session storage. Set `DEMO_ACCESS_KEY` in the backend environment, never in a public frontend environment variable. The Voice console opens `/voice-console` (with `/voice-preview` still available if disabled). Server-provided seeded records, payment simulations and benchmark simulations retain their labels.
 
 ## Shared frontend components
 

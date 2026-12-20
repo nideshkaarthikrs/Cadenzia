@@ -2,6 +2,12 @@
 // Self-contained on purpose so it does not depend on the Frontend role's API layer.
 // Auth: X-Org-Id / X-User-Id from public env, X-Demo-Key from sessionStorage["demo_access_key"].
 
+import {
+  API_BASE_URL,
+  DEMO_KEY_STORAGE as SHARED_DEMO_KEY_STORAGE,
+  DEMO_ORG_ID,
+  DEMO_USER_ID,
+} from "@/lib/config";
 import type {
   ApiErrorBody,
   CallEventsResponse,
@@ -14,11 +20,10 @@ import type {
   VoiceSession,
 } from "./types";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
-const ORG_ID = process.env.NEXT_PUBLIC_DEMO_ORG_ID ?? "";
-const USER_ID = process.env.NEXT_PUBLIC_DEMO_USER_ID ?? "";
-export const DEMO_KEY_STORAGE = "demo_access_key";
+export const API_BASE = API_BASE_URL || "http://localhost:8000/api/v1";
+const ORG_ID = DEMO_ORG_ID;
+const USER_ID = DEMO_USER_ID;
+export const DEMO_KEY_STORAGE = SHARED_DEMO_KEY_STORAGE;
 
 export class ApiError extends Error {
   constructor(

@@ -40,7 +40,7 @@ export function MockControls({ controller, learnerHint }: Props) {
             disabled={busy || running}
             onClick={() => void controller.runPreset(p.id, pickDue)}
             title={p.description}
-            className="h-auto min-h-8 flex-col items-start gap-0.5 whitespace-normal py-1.5 text-left"
+            className="!h-auto !min-h-8 flex-col !items-start gap-0.5 !whitespace-normal !py-2 text-left"
           >
             <span>{p.label}</span>
             <span className="text-xs font-normal text-muted-foreground">{p.description}</span>

@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   flexRender,
@@ -66,6 +67,14 @@ type Overlay =
   | { kind: "dues" | "transactions" | "export" }
   | null;
 const emptyDues: DueRow[] = [];
+function DueQuerySync({ onDue }: { onDue: (id: string) => void }) {
+  const searchParams = useSearchParams();
+  const dueId = searchParams.get("due_id");
+  useEffect(() => {
+    if (dueId) onDue(dueId);
+  }, [dueId, onDue]);
+  return null;
+}
 export default function ReceivablesPage() {
   "use no memo";
   const [search, setSearch] = useState("");
@@ -649,6 +658,9 @@ export default function ReceivablesPage() {
           </>
         )}
       </section>
+      <Suspense fallback={null}>
+        <DueQuerySync onDue={setId} />
+      </Suspense>
       <DueDrawer id={id} onClose={() => setId(null)} />
       {overlay?.kind === "claim" && (
         <ClaimDialog due={overlay.due} close={() => setOverlay(null)} />

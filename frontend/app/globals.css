@@ -1330,6 +1330,9 @@ textarea {
     padding: 18px 8px;
   }
 }
+.group[data-state="open"] .group-data-\[panel-open\]\:rotate-90 {
+  transform: rotate(90deg);
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -221,7 +221,7 @@ function ShellContent({ children }: { children: ReactNode }) {
         <main className="main-content" id="main-content" tabIndex={-1}>
           {org.isPending ? (
             <LoadingState />
-          ) : org.isError ? (
+          ) : org.isError && !org.data ? (
             <ErrorState error={org.error} retry={() => org.refetch()} />
           ) : (
             <div className="page-surface" key={pathname}>{children}</div>

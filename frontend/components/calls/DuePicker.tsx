@@ -155,7 +155,7 @@ export function DuePicker() {
             disabled={locked}
             placeholder="Search learner or guardian…"
             aria-label="Search dues by learner or guardian"
-            className="pl-8"
+            className="!pl-8"
           />
         </div>
         {term.length >= 2 && (
