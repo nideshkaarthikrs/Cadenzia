@@ -337,7 +337,7 @@ export class MockSimulator {
     await this.agent(AGENT_LINES[this.language].accept_ack());
     const resp = await this.call("accept_policy_option", { due_id: this.dueId, option_id: optionId });
     this.pendingOptionId = null;
-    this.outcome = "plan_agreed";
+    if (resp.say_category === "PTP_CONFIRMED") this.outcome = "plan_agreed";
     await this.agent(this.sayFor(resp));
   }
 

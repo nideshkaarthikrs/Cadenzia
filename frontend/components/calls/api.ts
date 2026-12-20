@@ -1,6 +1,6 @@
 // API client for the Live Resolution Console and mock simulator. Owned by the Voice AI role.
 // Self-contained on purpose so it does not depend on the Frontend role's API layer.
-// Auth: X-Org-Id / X-User-Id from public env, X-Demo-Key from sessionStorage["demo_access_key"].
+// Auth: X-Org-Id / X-User-Id from public env, X-Demo-Key from the shell's sessionStorage key (lib/config).
 
 import type {
   ApiErrorBody,
@@ -18,7 +18,8 @@ export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 const ORG_ID = process.env.NEXT_PUBLIC_DEMO_ORG_ID ?? "";
 const USER_ID = process.env.NEXT_PUBLIC_DEMO_USER_ID ?? "";
-export const DEMO_KEY_STORAGE = "demo_access_key";
+export { DEMO_KEY_STORAGE } from "@/lib/config";
+import { DEMO_KEY_STORAGE } from "@/lib/config";
 
 export class ApiError extends Error {
   constructor(

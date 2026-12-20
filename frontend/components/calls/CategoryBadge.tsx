@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { Badge } from "./ConsoleBadge";
 
 export type Tone = "green" | "amber" | "red" | "neutral";
 
@@ -14,9 +13,9 @@ export function categoryTone(category: string | null | undefined): Tone {
 }
 
 const TONE_CLASS: Record<Tone, string> = {
-  green: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300",
-  amber: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
-  red: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
+  green: "badge-green",
+  amber: "badge-amber",
+  red: "badge-rose",
   neutral: "",
 };
 
@@ -24,7 +23,7 @@ export function CategoryBadge({ category }: { category: string | null | undefine
   if (!category) return null;
   const tone = categoryTone(category);
   return (
-    <Badge variant={tone === "neutral" ? "secondary" : "outline"} className={cn("border-transparent", TONE_CLASS[tone])}>
+    <Badge variant={tone === "neutral" ? "secondary" : "outline"} className={TONE_CLASS[tone]}>
       {category}
     </Badge>
   );
@@ -32,7 +31,7 @@ export function CategoryBadge({ category }: { category: string | null | undefine
 
 export function PassFailBadge({ passed, children }: { passed: boolean; children: ReactNode }) {
   return (
-    <Badge variant="outline" className={cn("border-transparent", TONE_CLASS[passed ? "green" : "red"])}>
+    <Badge variant="outline" className={TONE_CLASS[passed ? "green" : "red"]}>
       {children}
     </Badge>
   );

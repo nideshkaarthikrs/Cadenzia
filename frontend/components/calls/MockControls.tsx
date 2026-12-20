@@ -34,17 +34,17 @@ export function MockControls({ controller, learnerHint }: Props) {
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Simulated scenarios</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {PRESETS.map((p) => (
-          <Button
+          <button
+            type="button"
             key={p.id}
-            variant="outline"
             disabled={busy || running}
             onClick={() => void controller.runPreset(p.id, pickDue)}
             title={p.description}
-            className="h-auto min-h-8 flex-col items-start gap-0.5 whitespace-normal py-1.5 text-left"
+            className="flex flex-col items-start gap-0.5 rounded-md border bg-card px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>{p.label}</span>
             <span className="text-xs font-normal text-muted-foreground">{p.description}</span>
-          </Button>
+          </button>
         ))}
       </div>
       <form onSubmit={submit} className="flex gap-2">
