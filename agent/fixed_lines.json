@@ -1,0 +1,30 @@
+{
+  "_meta": {
+    "placeholders": "{institute_name}, {guardian_first_name}, {grievance_contact} are filled from dynamic variables",
+    "review": "en and ta written by Voice AI; hi needs a check by a Hindi-speaking teammate"
+  },
+  "en": {
+    "opening": "Hello, this is an automated AI assistant calling on behalf of {institute_name}. This call is recorded for quality and records. I can also speak in Tamil or Hindi if you prefer.",
+    "identity_question": "Before we continue, may I confirm I'm speaking with the parent or guardian? Please tell me the student's full name, and either their date of birth or the last four digits of your registered phone number.",
+    "identity_failed": "I'm sorry, I'm not able to confirm the details, so I can't discuss this account. Our office will contact the registered guardian directly. Thank you for your time. Goodbye.",
+    "closing": "Thank you for your time. If you have any concerns, you can reach our office at {grievance_contact}. Have a good day.",
+    "hardship_response": "I'm really sorry to hear that. Let's not discuss payment right now. I'll ask someone from our office to call you personally, and reminders will be paused in the meantime.",
+    "cannot_help_escalating": "I'm not able to help with that myself, but I've asked a member of our office team to call you back. They will have all the details from this call."
+  },
+  "ta": {
+    "opening": "வணக்கம், நான் {institute_name} சார்பாக அழைக்கும் ஒரு தானியங்கி AI உதவியாளர். இந்த அழைப்பு தரம் மற்றும் பதிவுகளுக்காகப் பதிவு செய்யப்படுகிறது. நீங்கள் விரும்பினால் ஆங்கிலம் அல்லது இந்தியிலும் பேசலாம்.",
+    "identity_question": "தொடர்வதற்கு முன், நான் பெற்றோர் அல்லது பாதுகாவலரிடம் பேசுகிறேனா என்று உறுதி செய்யலாமா? மாணவரின் முழுப் பெயரையும், அவருடைய பிறந்த தேதி அல்லது உங்கள் பதிவு செய்யப்பட்ட தொலைபேசி எண்ணின் கடைசி நான்கு இலக்கங்களையும் சொல்லுங்கள்.",
+    "identity_failed": "மன்னிக்கவும், விவரங்களை உறுதி செய்ய முடியவில்லை, அதனால் இந்தக் கணக்கைப் பற்றி பேச இயலாது. எங்கள் அலுவலகம் பதிவு செய்யப்பட்ட பாதுகாவலரை நேரடியாகத் தொடர்பு கொள்ளும். உங்கள் நேரத்திற்கு நன்றி. வணக்கம்.",
+    "closing": "உங்கள் நேரத்திற்கு நன்றி. ஏதேனும் சந்தேகம் இருந்தால், எங்கள் அலுவலகத்தை {grievance_contact} என்ற எண்ணில் தொடர்பு கொள்ளலாம். நல்ல நாளாக அமையட்டும்.",
+    "hardship_response": "இதைக் கேட்டு மிகவும் வருந்துகிறேன். இப்போது கட்டணத்தைப் பற்றிப் பேச வேண்டாம். எங்கள் அலுவலகத்திலிருந்து ஒருவர் உங்களைத் தனிப்பட்ட முறையில் அழைப்பார், அதுவரை நினைவூட்டல்கள் நிறுத்தி வைக்கப்படும்.",
+    "cannot_help_escalating": "இதில் என்னால் நேரடியாக உதவ முடியாது, ஆனால் எங்கள் அலுவலகக் குழுவில் ஒருவர் உங்களை மீண்டும் அழைக்கச் சொல்லியிருக்கிறேன். இந்த அழைப்பின் எல்லா விவரங்களும் அவர்களிடம் இருக்கும்."
+  },
+  "hi": {
+    "opening": "नमस्ते, मैं {institute_name} की ओर से बात कर रहा एक स्वचालित AI सहायक हूँ। यह कॉल गुणवत्ता और रिकॉर्ड के लिए रिकॉर्ड की जा रही है। आप चाहें तो मैं अंग्रेज़ी या तमिल में भी बात कर सकता हूँ।",
+    "identity_question": "आगे बढ़ने से पहले, क्या मैं पुष्टि कर सकता हूँ कि मैं अभिभावक से बात कर रहा हूँ? कृपया छात्र का पूरा नाम बताइए, और उनकी जन्मतिथि या अपने पंजीकृत फ़ोन नंबर के आख़िरी चार अंक बताइए।",
+    "identity_failed": "माफ़ कीजिए, मैं विवरण की पुष्टि नहीं कर पाया, इसलिए इस खाते के बारे में बात नहीं कर सकता। हमारा कार्यालय पंजीकृत अभिभावक से सीधे संपर्क करेगा। आपके समय के लिए धन्यवाद। नमस्ते।",
+    "closing": "आपके समय के लिए धन्यवाद। कोई भी समस्या हो तो आप हमारे कार्यालय से {grievance_contact} पर संपर्क कर सकते हैं। आपका दिन शुभ हो।",
+    "hardship_response": "यह सुनकर मुझे बहुत दुख हुआ। अभी भुगतान की बात नहीं करते हैं। हमारे कार्यालय से कोई व्यक्ति आपको खुद फ़ोन करेगा, और तब तक रिमाइंडर रोक दिए जाएँगे।",
+    "cannot_help_escalating": "इसमें मैं खुद मदद नहीं कर सकता, लेकिन मैंने हमारे कार्यालय की टीम के एक सदस्य को आपको वापस कॉल करने के लिए कहा है। उनके पास इस कॉल की पूरी जानकारी होगी।"
+  }
+}
