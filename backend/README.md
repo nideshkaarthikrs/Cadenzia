@@ -44,6 +44,8 @@ Local verification on Python 3.13 and PostgreSQL 18 covers all five curl scenari
 
 ## Voice AI handoff
 
+Set `GRIEVANCE_CONTACT` in Render to the team's approved demo contact number, including the country code. It overrides the seeded organisation's contact in the voice session, so an existing hosted database can be used without reseeding.
+
 Import `dashboard_context` from `app.core` and `create_call(ctx, due_id, mode)` and `end_call(ctx, call_id, duration_seconds, language_detected, transcript, outcome_code)` from `app.services.calls`. Commit the call reservation before the external token request. Send the returned call ID as the `call_id` dynamic variable. Live tools use `X-Tool-Secret`. Browser mock tools use `X-Org-Id` and `X-Demo-Key`. The dashboard event feed uses all three dashboard headers.
 
 ## CSV formats

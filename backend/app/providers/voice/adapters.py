@@ -98,12 +98,12 @@ class DbVoiceBackend:
             return None
         guardian = await get(self.ctx.db, m.guardians, self.ctx.org_id, due["guardian_id"])
         lang = guardian["preferred_language"] if guardian["preferred_language"] in ("en", "ta", "hi") else "en"
+        demo_contact = os.environ.get("GRIEVANCE_CONTACT", "").strip() if self.ctx.org["is_seeded"] else ""
         return DueInfo(
             due_id=due["id"], org_id=self.ctx.org_id,
             guardian_first_name=(guardian["name"] or "").split(" ")[0] or "Guardian",
             preferred_language=lang, institute_name=self.ctx.org["name"],
-            grievance_contact=self.ctx.org.get("grievance_contact")
-            or os.environ.get("GRIEVANCE_CONTACT") or DEFAULT_GRIEVANCE_CONTACT,
+            grievance_contact=demo_contact or self.ctx.org.get("grievance_contact") or DEFAULT_GRIEVANCE_CONTACT,
         )
 
     async def check_call_compliance(self, due_id):
